@@ -1,0 +1,18 @@
+name = "migu-backend"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "REPLACE_WITH_KV_ID"   # created by: npx wrangler kv namespace create SESSIONS
+
+[vars]
+DISCORD_CLIENT_ID = "1566104582239555856"
+GUILD_ID = "1546868196622082180"
+ROLE_DEVELOPER = "1566102652394143925"
+ROLE_VIP = "1566122639976698016"
+ROLE_CUSTOMER = "1561396730233102396"
+ROLE_BOOSTER = "1547091828115898518"
+CUSTOMER_TIER = "booster"
+
+# Secrets (never commit): npx wrangler secret put DISCORD_CLIENT_SECRET / DISCORD_BOT_TOKEN / SIGNING_KEY
