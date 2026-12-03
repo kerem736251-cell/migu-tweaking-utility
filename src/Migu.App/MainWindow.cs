@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -194,7 +194,7 @@ public sealed class MainWindow : Window
     UIElement Sidebar()
     {
         var dock = new DockPanel { LastChildFill = true };
-        var brand = U.Row(12, Icons.Logo(38), U.Col(0, U.Txt("Migu", 17, Theme.Text, FontWeights.Bold, font: Theme.Display), U.Txt("TWEAKING UTILITY", 10.5, Theme.Muted, FontWeights.Medium)));
+        var brand = U.Row(12, Icons.Logo(42), U.Col(0, U.Txt("Migu", 17, Theme.Text, FontWeights.Bold, font: Theme.Display), U.Txt("TWEAKING UTILITY", 10.5, Theme.Muted, FontWeights.Medium)));
         brand.Margin = new Thickness(8, 4, 8, 22);
         DockPanel.SetDock(brand, Dock.Top);
         dock.Children.Add(brand);
@@ -249,22 +249,40 @@ public sealed class MainWindow : Window
     void RenderProfile()
     {
         if (_profile == null || State.Session is not { } s) return;
-        var avatar = Avatar(s.User, 36);
+        var avatar = Avatar(s.User, 36, s.Tier);
         var name = U.Txt(s.User.Display, 13, Theme.Text, FontWeights.SemiBold);
         var badge = U.TierBadge(s.Tier);
         badge.HorizontalAlignment = HorizontalAlignment.Left;
         var verified = U.Row(4, Icons.Get("verified", 12, Theme.Text2), U.Txt(L.T("auth.verifiedDiscord"), 11, Theme.Muted));
         var meta = U.Col(3, name, badge, verified);
         var row = U.Row(11, avatar, meta);
-        var b = new Border { CornerRadius = Theme.RadiusSm, Padding = new Thickness(10), Background = Theme.Surface, BorderBrush = Theme.Line, BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = row, ToolTip = L.T("auth.verified") };
+        var rc = Roles.Color(s.Tier);
+        var b = new Border
+        {
+            CornerRadius = Theme.RadiusSm, Padding = new Thickness(10), Cursor = Cursors.Hand, Child = row, ToolTip = L.T("auth.verified"),
+            Background = new LinearGradientBrush(Color.FromArgb(0x1A, rc.R, rc.G, rc.B), Color.FromArgb(0x00, rc.R, rc.G, rc.B), 0) { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) },
+            BorderBrush = Roles.Brush(s.Tier, 0x45), BorderThickness = new Thickness(1),
+        };
         b.MouseLeftButtonUp += (_, _) => Go("settings");
         _profile.Content = b;
     }
 
-    public static FrameworkElement Avatar(DiscordUser u, double size)
+    /// <summary>Discord avatar with a verified check. With a role, it gets a ring and a soft glow in the role's color.</summary>
+    public static FrameworkElement Avatar(DiscordUser u, double size, Tier? tier = null)
     {
         var g = new Grid { Width = size, Height = size };
         var circle = new Ellipse { Fill = Theme.Surface4, Stroke = Theme.Line2, StrokeThickness = 1 };
+        if (tier is { } t)
+        {
+            var c = Roles.Color(t);
+            g.Children.Add(new Ellipse
+            {
+                Margin = new Thickness(-3), StrokeThickness = size >= 48 ? 2.2 : 1.8,
+                Stroke = new LinearGradientBrush(Roles.Light(t), Color.FromArgb(0x90, c.R, c.G, c.B), 45),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = size * 0.35, ShadowDepth = 0, Opacity = 0.55 },
+            });
+            circle.Stroke = null;
+        }
         g.Children.Add(circle);
         if (!string.IsNullOrEmpty(u.AvatarUrl))
         {

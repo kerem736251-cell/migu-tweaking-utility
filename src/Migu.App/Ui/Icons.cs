@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -123,19 +123,42 @@ public static class Icons
         return Box(path, 24, size);
     }
 
-    /// <summary>Migu mark: a geometric M with a four-point star resting above its valley.</summary>
+    static ImageSource? _mark;
+
+    /// <summary>The chrome M+star mark (transparent PNG, embedded as "logo-mark.png").</summary>
+    public static ImageSource? Mark
+    {
+        get
+        {
+            if (_mark != null) return _mark;
+            try
+            {
+                using var s = typeof(Icons).Assembly.GetManifestResourceStream("logo-mark.png");
+                if (s == null) return null;
+                var b = new System.Windows.Media.Imaging.BitmapImage();
+                b.BeginInit(); b.StreamSource = s; b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; b.EndInit();
+                b.Freeze();
+                return _mark = b;
+            }
+            catch { return null; }
+        }
+    }
+
+    /// <summary>Migu logo: the chrome M+star mark on a dark rounded tile with a hairline rim.</summary>
     public static FrameworkElement Logo(double size = 32)
     {
-        var c = new Canvas { Width = 64, Height = 64 };
-        var bg = new Rectangle { Width = 62, Height = 62, RadiusX = 16, RadiusY = 16, Fill = new SolidColorBrush(Color.FromRgb(11, 11, 11)), Stroke = Theme.Line3, StrokeThickness = 1.5 };
-        Canvas.SetLeft(bg, 1); Canvas.SetTop(bg, 1);
-        c.Children.Add(bg);
-        c.Children.Add(new Path
+        var tile = new Border
         {
-            Data = Geo("M14 47V19.5L32 39l18-19.5V47"), Stroke = Theme.White, StrokeThickness = 5.2,
-            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-        });
-        c.Children.Add(new Path { Data = Geo("M32 8.5c.6 5.6 2.6 7.6 8.2 8.2-5.6.6-7.6 2.6-8.2 8.2-.6-5.6-2.6-7.6-8.2-8.2 5.6-.6 7.6-2.6 8.2-8.2z"), Fill = Theme.White });
-        return new Viewbox { Width = size, Height = size, Child = c };
+            Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.26), BorderThickness = new Thickness(size >= 48 ? 1.5 : 1),
+            BorderBrush = new LinearGradientBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 90),
+            Background = new LinearGradientBrush(Color.FromRgb(0x1C, 0x1C, 0x21), Color.FromRgb(0x05, 0x05, 0x07), 90),
+        };
+        if (Mark is { } m)
+        {
+            var img = new Image { Source = m, Stretch = Stretch.Uniform, Margin = new Thickness(size * 0.07) };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            tile.Child = img;
+        }
+        return tile;
     }
 }

@@ -21,7 +21,7 @@ public sealed class HomePage : PageBase
         var greet = L.T(hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening");
 
         // Hero
-        var avatar = MainWindow.Avatar(s.User, 60);
+        var avatar = MainWindow.Avatar(s.User, 60, s.Tier);
         var meta = U.Row(10, U.TierBadge(s.Tier), U.Chip(L.T("auth.verifiedDiscord"), "verified", Theme.Text), U.Muted("@" + s.User.Username, 12, false));
         var left = U.Row(18, avatar, U.Col(4, U.Txt(greet.ToUpperInvariant(), 11, Theme.Muted, FontWeights.SemiBold), U.Txt(L.T("home.welcome", ("name", s.User.Display)), 26, Theme.Text, FontWeights.SemiBold, font: Theme.Display), meta));
         var stats = U.Row(28, Stat(L.T("home.appVersion"), "v" + AppConfig.Version), Stat(L.T("home.library"), State.Catalog?.Version ?? "-"));
@@ -182,11 +182,11 @@ public sealed class HomePage : PageBase
         var cards = Enum.GetValues<Tier>().Select(tier =>
         {
             var unlocked = State.Can(tier);
-            var top = U.Split(U.IconTile(U.TierIcon(tier), 34, 16, unlocked ? Theme.White : Theme.Muted),
+            var top = U.Split(Roles.Tile(tier, 34, unlocked),
                 unlocked ? U.Chip(L.T("home.unlocked"), "check", Theme.Text) : U.LockBadge(tier));
             var col = U.Col(8, top, U.Txt(L.Tier(tier), 14, unlocked ? Theme.Text : Theme.Text2, FontWeights.SemiBold), U.Txt(L.T("home.featuresOf." + Tiers.Key(tier)), 12, Theme.Muted, wrap: true),
                 U.Txt(L.T("home.tweakCount", ("n", State.Catalog?.Tweaks.Count(x => x.Tier == tier) ?? 0)), 11.5, Theme.Dim));
-            var b = U.Box(col, unlocked ? Theme.Surface2 : Theme.Bg2, s.Tier == tier ? Theme.Line3 : Theme.Line, 12, new Thickness(14));
+            var b = U.Box(col, unlocked ? Theme.Surface2 : Theme.Bg2, s.Tier == tier ? Roles.Brush(tier, 0x80) : Theme.Line, 12, new Thickness(14));
             if (!unlocked) b.Opacity = 0.75;
             return (UIElement)b;
         });

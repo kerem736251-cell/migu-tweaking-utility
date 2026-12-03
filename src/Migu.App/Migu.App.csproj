@@ -26,6 +26,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Lang\*.json" LogicalName="lang.%(Filename).json" />
     <EmbeddedResource Include="Assets\migu.ico" LogicalName="migu.ico" />
+    <EmbeddedResource Include="Assets\logo-mark.png" LogicalName="logo-mark.png" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />

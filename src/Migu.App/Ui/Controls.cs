@@ -128,25 +128,9 @@ public static class U
 
     public static string TierIcon(Tier t) => t switch { Tier.Member => "member", Tier.Booster => "boost", Tier.Vip => "crown", _ => "code" };
 
-    public static Border TierBadge(Tier t, bool compact = false)
-    {
-        var (fg, bg) = t switch
-        {
-            Tier.Developer => (Theme.Black, Theme.White),
-            Tier.Vip => (Theme.White, (Brush)Theme.Surface4),
-            _ => (Theme.Text2, (Brush)Theme.Surface3),
-        };
-        var b = Chip(compact ? "" : L.Tier(t), TierIcon(t), fg, bg, t == Tier.Vip ? Theme.Line3 : Theme.Line2);
-        if (compact) { ((StackPanel)b.Child).Children.RemoveAt(1); b.Padding = new Thickness(6, 3, 6, 3); b.ToolTip = L.Tier(t); }
-        return b;
-    }
+    public static Border TierBadge(Tier t, bool compact = false) => Roles.Badge(t, compact);
 
-    public static Border LockBadge(Tier t)
-    {
-        var b = Chip(L.Tier(t), "lock", Theme.Muted, Theme.Bg2, Theme.Line2);
-        b.ToolTip = L.T("lock.requires", ("role", L.Tier(t)));
-        return b;
-    }
+    public static Border LockBadge(Tier t) => Roles.LockBadge(t);
 
     public static Border StatusPill(TweakStatus s)
     {
@@ -202,11 +186,18 @@ public static class U
 
     public static FrameworkElement LockedPanel(Tier tier, string feature)
     {
-        var tile = IconTile("lock", 52, 24);
+        var tile = Roles.Tile(tier, 56);
         tile.HorizontalAlignment = HorizontalAlignment.Center;
+        var lockDot = new Border
+        {
+            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Theme.Surface3, BorderBrush = Theme.Bg, BorderThickness = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -6, -6),
+            Child = Icons.Get("lock", 11, Theme.Text2, 2),
+        };
+        var tileWrap = new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { tile, lockDot } };
         var badge = TierBadge(tier);
         badge.HorizontalAlignment = HorizontalAlignment.Center;
-        var col = Col(12, tile,
+        var col = Col(12, tileWrap,
             new TextBlock { Text = L.T("lock.title", ("feature", feature)), FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, TextAlignment = TextAlignment.Center },
             new TextBlock { Text = L.T("lock.body", ("role", L.Tier(tier))), FontSize = 13, Foreground = Theme.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
             badge);
