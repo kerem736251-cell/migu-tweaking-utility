@@ -230,14 +230,31 @@ public sealed class MainWindow : Window
     {
         var active = _pageId == id;
         var fg = active ? Theme.White : Theme.Muted;
-        var row = U.Row(12, Icons.Get(icon, 18), U.Txt(L.T("nav." + id), 13.5, null, FontWeights.Medium));
+        var ic = Icons.Get(icon, 18);
+        // The active item's icon glows white.
+        if (active) ic.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.7 };
+        var row = U.Row(12, ic, U.Txt(L.T("nav." + id), 13.5, null, FontWeights.Medium));
         var lockTier = id switch { "bios" => State.Catalog?.Features.Bios, _ => null };
         if (lockTier is { } lt && !State.Can(lt)) row.Children.Add(new Border { Margin = new Thickness(8, 0, 0, 0), Child = Icons.Get("lock", 12, Theme.Dim) });
         var b = new Border
         {
             CornerRadius = Theme.RadiusSm, Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
             Background = active ? Theme.Surface3 : Theme.Transparent, BorderBrush = active ? Theme.Line2 : Theme.Transparent, BorderThickness = new Thickness(1),
-            Child = row,
+            Child = active
+                ? new Grid
+                {
+                    Children =
+                    {
+                        // Glowing accent bar on the active item's left edge.
+                        new Border
+                        {
+                            Width = 3, Height = 16, CornerRadius = new CornerRadius(2), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left,
+                            Margin = new Thickness(-12, 0, 0, 0), Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.8 },
+                        },
+                        row,
+                    },
+                }
+                : row,
         };
         TextElement.SetForeground(b, fg);
         b.MouseEnter += (_, _) => { if (_pageId != id) { b.Background = Theme.Hover; TextElement.SetForeground(b, Theme.Text); } };
