@@ -46,8 +46,13 @@ async function sign(env: Env, data: object) {
 
 // ------------------------------------------------------------------ Discord
 
+// Discord rejects bot requests without a DiscordBot user agent (and blocks browser-like ones with 403 code 40333).
+const UA = 'DiscordBot (https://migu-backend.kerem736251.workers.dev, 1.0)';
+
 async function discord(path: string, init: RequestInit) {
-  const r = await fetch('https://discord.com/api/v10' + path, init);
+  const headers = new Headers(init.headers);
+  headers.set('User-Agent', UA);
+  const r = await fetch('https://discord.com/api/v10' + path, { ...init, headers });
   if (r.status === 429) throw Object.assign(new Error('Discord rate limit, try again shortly.'), { status: 503 });
   return r;
 }
@@ -115,7 +120,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (typeof body.code !== 'string' || !REDIRECT_RE.test(body.redirectUri ?? '')) return fail(400, 'BAD_REQUEST', 'Invalid sign-in request.');
     const tok = await fetch('https://discord.com/api/v10/oauth2/token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
       body: new URLSearchParams({
         grant_type: 'authorization_code', code: body.code, redirect_uri: body.redirectUri,
         client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET,
