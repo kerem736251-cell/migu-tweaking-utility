@@ -4,7 +4,7 @@ compatibility_date = "2025-11-01"
 
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "REPLACE_WITH_KV_ID"   # created by: npx wrangler kv namespace create SESSIONS
+id = "4cc6ca123ce445e7b3a83041129e8ed5"   # created by: npx wrangler kv namespace create SESSIONS
 
 [vars]
 DISCORD_CLIENT_ID = "1566104582239555856"

@@ -4,10 +4,10 @@ namespace Migu.Core;
 public static class AppConfig
 {
     /// <summary>URL of the deployed Migu backend (Cloudflare Worker), without trailing slash.</summary>
-    public static string BackendUrl => Environment.GetEnvironmentVariable("MIGU_BACKEND_URL") ?? "https://migu-backend.REPLACE.workers.dev";
+    public static string BackendUrl => Environment.GetEnvironmentVariable("MIGU_BACKEND_URL") ?? "https://migu-backend.kerem736251.workers.dev";
 
     /// <summary>ECDSA P-256 public key (SPKI, base64) matching the backend SIGNING_KEY secret.</summary>
-    public const string SigningPublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGKqvnSC/ipagq2zYJgTDW4jcqYyfLdvX8cVI8i+pjVN03X/dFZa9Oxq82OgtWsw5xHpbKV0/qkK+hs5VE3LZGg==";
+    public const string SigningPublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvJhe95gbgeWM/RX4c8PAghdGPNukT+IwStiN8r2QulDiZBkUAzfTaMWzbGSsrfU4dePxGnP4ZZDsvSgKGjGLHA==";
 
     public const string DiscordInvite = "https://discord.gg/ZPDD3afJK";
     public const string OwnerX = "https://x.com/migufnr9";
