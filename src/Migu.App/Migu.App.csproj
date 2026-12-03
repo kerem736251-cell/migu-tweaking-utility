@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- The UI is built in code (no XAML), so it also compiles without the WPF markup compiler. -->
+    <UseWPF Condition="'$(OS)' == 'Windows_NT'">true</UseWPF>
+    <AssemblyName>MiguTweakingUtility</AssemblyName>
+    <RootNamespace>Migu.App</RootNamespace>
+    <StartupObject>Migu.App.Program</StartupObject>
+    <ApplicationIcon>Assets\migu.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Migu Tweaking Utility</Product>
+    <Company>Migu Tweaks</Company>
+    <Copyright>(c) 2026 Migu Tweaks</Copyright>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Lang\*.json" LogicalName="lang.%(Filename).json" />
+    <EmbeddedResource Include="Assets\migu.ico" LogicalName="migu.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Migu.Core\Migu.Core.csproj" />
+  </ItemGroup>
+</Project>

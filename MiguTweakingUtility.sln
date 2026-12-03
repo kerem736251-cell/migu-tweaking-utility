@@ -1,0 +1,30 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Migu.App", "src\Migu.App\Migu.App.csproj", "{545E06C4-E85F-5E06-9428-6342C08AC6F0}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Migu.Core", "src\Migu.Core\Migu.Core.csproj", "{95EC9E1C-79FF-5A75-9F98-5511A8D5130F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{545E06C4-E85F-5E06-9428-6342C08AC6F0}.Debug|x64.ActiveCfg = Debug|x64
+		{545E06C4-E85F-5E06-9428-6342C08AC6F0}.Debug|x64.Build.0 = Debug|x64
+		{545E06C4-E85F-5E06-9428-6342C08AC6F0}.Release|x64.ActiveCfg = Release|x64
+		{545E06C4-E85F-5E06-9428-6342C08AC6F0}.Release|x64.Build.0 = Release|x64
+		{95EC9E1C-79FF-5A75-9F98-5511A8D5130F}.Debug|x64.ActiveCfg = Debug|x64
+		{95EC9E1C-79FF-5A75-9F98-5511A8D5130F}.Debug|x64.Build.0 = Debug|x64
+		{95EC9E1C-79FF-5A75-9F98-5511A8D5130F}.Release|x64.ActiveCfg = Release|x64
+		{95EC9E1C-79FF-5A75-9F98-5511A8D5130F}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C16FBC02-EBF0-5B96-9F4C-87A0DAA17186}
+	EndGlobalSection
+EndGlobal
