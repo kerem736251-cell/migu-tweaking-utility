@@ -115,7 +115,12 @@ async function route(req: Request, env: Env): Promise<Response> {
         client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET,
       }),
     });
-    if (!tok.ok) return fail(401, 'OAUTH_FAILED', 'Discord rejected the sign-in. Please try again.');
+    if (!tok.ok) {
+      // Discord's reason (e.g. invalid_client = wrong client secret, invalid_grant = code/redirect mismatch) helps diagnose setup problems.
+      const reason = ((await tok.json<any>().catch(() => ({}))) as any).error ?? `HTTP ${tok.status}`;
+      console.log('oauth token exchange failed:', reason);
+      return fail(401, 'OAUTH_FAILED', `Discord rejected the sign-in (${reason}). Please try again.`);
+    }
     const { access_token } = await tok.json<any>();
     const me = await discord('/users/@me', { headers: { Authorization: `Bearer ${access_token}` } });
     if (!me.ok) return fail(401, 'OAUTH_FAILED', 'Could not read your Discord profile.');
