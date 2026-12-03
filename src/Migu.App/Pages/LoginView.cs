@@ -12,10 +12,10 @@ namespace Migu.App.Pages;
 /// <summary>Discord sign-in. Access requires membership on the Migu server; non-members get a Join Discord button.</summary>
 public sealed class LoginView : Grid
 {
-    // Neon accents used only on the sign-in screen; the rest of the app stays monochrome.
-    static readonly Color Cyan = Color.FromRgb(0x2E, 0xF2, 0xFF);
-    static readonly Color Violet = Color.FromRgb(0xA4, 0x5C, 0xFF);
-    static readonly Color Blurple = Color.FromRgb(0x58, 0x65, 0xF2);
+    // Monochrome neon: pure white light at different intensities, no colored accents.
+    static readonly Color Neon = Colors.White;                           // bright neon
+    static readonly Color NeonDim = Color.FromRgb(0xB8, 0xB8, 0xB8);     // dimmer neon
+    static readonly Color NeonSoft = Color.FromRgb(0xE6, 0xE6, 0xE6);    // soft neon
 
     readonly MainWindow _w;
     readonly Region _region;
@@ -69,7 +69,7 @@ public sealed class LoginView : Grid
             var e = new Ellipse
             {
                 Width = size, Height = size, HorizontalAlignment = h, VerticalAlignment = v, Margin = m,
-                Fill = new RadialGradientBrush(new GradientStopCollection { new(A(c, 0x55), 0), new(A(c, 0x18), 0.45), new(A(c, 0), 1) }),
+                Fill = new RadialGradientBrush(new GradientStopCollection { new(A(c, 0x22), 0), new(A(c, 0x0A), 0.45), new(A(c, 0), 1) }),
             };
             var t = new TranslateTransform();
             e.RenderTransform = t;
@@ -79,9 +79,9 @@ public sealed class LoginView : Grid
             return e;
         }
 
-        g.Children.Add(Orb(Violet, 760, HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(-260, -300, 0, 0), 60, 40, 11));
-        g.Children.Add(Orb(Cyan, 680, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, -240, -280), 50, 60, 13));
-        g.Children.Add(Orb(Blurple, 520, HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0), 80, 30, 17));
+        g.Children.Add(Orb(NeonDim, 760, HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(-260, -300, 0, 0), 60, 40, 11));
+        g.Children.Add(Orb(Neon, 680, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, -240, -280), 50, 60, 13));
+        g.Children.Add(Orb(NeonSoft, 520, HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0), 80, 30, 17));
 
         // Faint neon grid that slowly scrolls.
         var tile = new DrawingBrush
@@ -108,7 +108,7 @@ public sealed class LoginView : Grid
     {
         var g = new Grid { Width = 150, Height = 150, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -6, 0, 0) };
 
-        var halo = new Ellipse { Fill = new RadialGradientBrush(new GradientStopCollection { new(A(Cyan, 0x60), 0), new(A(Violet, 0x28), 0.5), new(A(Violet, 0), 1) }) };
+        var halo = new Ellipse { Fill = new RadialGradientBrush(new GradientStopCollection { new(A(Neon, 0x60), 0), new(A(NeonDim, 0x28), 0.5), new(A(NeonDim, 0), 1) }) };
         var hs = new ScaleTransform(1, 1, 75, 75);
         halo.RenderTransform = hs;
         Loop(hs, ScaleTransform.ScaleXProperty, 0.85, 1.08, 2.6);
@@ -117,8 +117,8 @@ public sealed class LoginView : Grid
         g.Children.Add(halo);
 
         // Rotating neon ring around the mark.
-        var ringBrush = new LinearGradientBrush(new GradientStopCollection { new(A(Cyan, 0xFF), 0), new(A(Cyan, 0), 0.45), new(A(Violet, 0), 0.55), new(A(Violet, 0xFF), 1) }, 45);
-        var ring = new Ellipse { Width = 116, Height = 116, Stroke = ringBrush, StrokeThickness = 1.6, Effect = Glow(Cyan, 14, 0.9) };
+        var ringBrush = new LinearGradientBrush(new GradientStopCollection { new(A(Neon, 0xFF), 0), new(A(Neon, 0), 0.45), new(A(NeonDim, 0), 0.55), new(A(NeonDim, 0xFF), 1) }, 45);
+        var ring = new Ellipse { Width = 116, Height = 116, Stroke = ringBrush, StrokeThickness = 1.6, Effect = Glow(Neon, 14, 0.9) };
         var rr = new RotateTransform(0, 58, 58);
         ring.RenderTransform = rr;
         Loop(rr, RotateTransform.AngleProperty, 0, 360, 7, reverse: false);
@@ -142,7 +142,7 @@ public sealed class LoginView : Grid
         var col = new StackPanel { Width = 400 };
         col.Children.Add(NeonLogo());
 
-        var titleBrush = new LinearGradientBrush(new GradientStopCollection { new(Colors.White, 0), new(Colors.White, 0.35), new(Cyan, 0.7), new(Violet, 1) }, 0)
+        var titleBrush = new LinearGradientBrush(new GradientStopCollection { new(Colors.White, 0), new(Colors.White, 0.35), new(Neon, 0.7), new(NeonDim, 1) }, 0)
         { MappingMode = BrushMappingMode.RelativeToBoundingBox };
         var shift = new TranslateTransform();
         titleBrush.RelativeTransform = shift;
@@ -150,7 +150,7 @@ public sealed class LoginView : Grid
         col.Children.Add(new TextBlock
         {
             Text = "Migu Tweaking Utility", FontSize = 30, FontWeight = FontWeights.Bold, FontFamily = Theme.Display, Foreground = titleBrush,
-            TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 8), Effect = Glow(Cyan, 22, 0.45),
+            TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 8), Effect = Glow(Neon, 22, 0.45),
         });
         col.Children.Add(new TextBlock { Text = L.T("login.subtitle"), FontSize = 13.5, Foreground = Theme.Text2, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 0, 10, 26) });
 
@@ -188,9 +188,9 @@ public sealed class LoginView : Grid
             }
 
             var points = new StackPanel { Margin = new Thickness(0, 24, 0, 0) };
-            points.Children.Add(Point("shield", L.T("login.point1"), Cyan));
-            points.Children.Add(Point("verified", L.T("login.point2"), Blurple));
-            points.Children.Add(Point("lock", L.T("login.point3"), Violet));
+            points.Children.Add(Point("shield", L.T("login.point1"), Neon));
+            points.Children.Add(Point("verified", L.T("login.point2"), NeonSoft));
+            points.Children.Add(Point("lock", L.T("login.point3"), NeonDim));
             col.Children.Add(points);
         }
 
@@ -207,7 +207,7 @@ public sealed class LoginView : Grid
     {
         var borderBrush = new LinearGradientBrush(new GradientStopCollection
         {
-            new(A(Cyan, 0xF0), 0), new(A(Cyan, 0x10), 0.3), new(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 0.5), new(A(Violet, 0x10), 0.7), new(A(Violet, 0xF0), 1),
+            new(A(Neon, 0xF0), 0), new(A(Neon, 0x10), 0.3), new(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 0.5), new(A(NeonDim, 0x10), 0.7), new(A(NeonDim, 0xF0), 1),
         }, 35);
         var spin = new RotateTransform(0, 0.5, 0.5);
         borderBrush.RelativeTransform = spin;
@@ -222,12 +222,12 @@ public sealed class LoginView : Grid
         outer.Child = inner;
 
         // The glow sits on a separate layer behind the card, so the card's text keeps crisp ClearType rendering.
-        var glow = Glow(Cyan, 60, 0.28);
+        var glow = Glow(Neon, 60, 0.28);
         var glowLayer = new Border { CornerRadius = new CornerRadius(26), Background = new SolidColorBrush(Color.FromRgb(8, 8, 12)), Effect = glow };
         if (Anim)
         {
             Loop(glow, DropShadowEffect.OpacityProperty, 0.18, 0.4, 3.2);
-            var colorAnim = new ColorAnimation(Cyan, Violet, TimeSpan.FromSeconds(4.5)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            var colorAnim = new ColorAnimation(Neon, NeonDim, TimeSpan.FromSeconds(4.5)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
             glow.BeginAnimation(DropShadowEffect.ColorProperty, colorAnim);
         }
         var stack = new Grid();
@@ -240,8 +240,8 @@ public sealed class LoginView : Grid
     static UIElement NeonButton(Btn btn, Thickness margin)
     {
         btn.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var glow = Glow(Blurple, 28, 0.55);
-        var glowLayer = new Border { CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Blurple), Effect = glow, Margin = new Thickness(2), IsHitTestVisible = false };
+        var glow = Glow(NeonSoft, 28, 0.55);
+        var glowLayer = new Border { CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(NeonSoft), Effect = glow, Margin = new Thickness(2), IsHitTestVisible = false };
         Loop(glow, DropShadowEffect.OpacityProperty, 0.4, 0.8, 1.8);
         btn.MouseEnter += (_, _) => { glow.BlurRadius = 44; };
         btn.MouseLeave += (_, _) => { glow.BlurRadius = 28; };
