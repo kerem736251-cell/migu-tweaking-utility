@@ -1,0 +1,178 @@
+// Migu backend (Cloudflare Worker). Handles Discord sign-in, verifies guild membership and roles with the
+// Discord API on every request, and serves the tweak library signed with Ed25519. Locked tweaks are sent
+// without their actions, so a client cannot apply what the user's role does not include.
+import { groups, tweaks, presets } from './catalog/tweaks';
+import { bios, knownApps, drivers, announcements, changelog } from './catalog/other';
+import type { Catalog, Tier, FeatureGates, DiscordUser } from '../../app/shared/types';
+
+export interface Env {
+  SESSIONS: KVNamespace;
+  DISCORD_CLIENT_ID: string;
+  DISCORD_CLIENT_SECRET: string;
+  DISCORD_BOT_TOKEN: string;
+  GUILD_ID: string;
+  ROLE_DEVELOPER: string;
+  ROLE_VIP: string;
+  ROLE_CUSTOMER: string;
+  ROLE_BOOSTER: string;
+  /** Tier granted by the Customer role (default: booster). */
+  CUSTOMER_TIER?: string;
+  /** Ed25519 private key, PKCS#8 DER base64. */
+  SIGNING_KEY: string;
+}
+
+const CATALOG_VERSION = '2026.12.03-1';
+const FEATURES: FeatureGates = { bios: 'vip', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
+const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
+const SESSION_TTL = 30 * 86400;
+const REDIRECT_RE = /^http:\/\/127\.0\.0\.1:(53682|53683|53684)\/callback$/;
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const fail = (status: number, error: string, message: string) => json({ error, message }, status);
+
+const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function sha256(s: string) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
+
+let keyCache: CryptoKey | null = null;
+async function sign(env: Env, data: object) {
+  keyCache ??= await crypto.subtle.importKey('pkcs8', unb64(env.SIGNING_KEY), { name: 'Ed25519' }, false, ['sign']);
+  const payload = JSON.stringify(data);
+  const sig = await crypto.subtle.sign('Ed25519', keyCache, new TextEncoder().encode(payload));
+  return json({ payload, sig: b64(sig) });
+}
+
+// ------------------------------------------------------------------ Discord
+
+async function discord(path: string, init: RequestInit) {
+  const r = await fetch('https://discord.com/api/v10' + path, init);
+  if (r.status === 429) throw Object.assign(new Error('Discord rate limit, try again shortly.'), { status: 503 });
+  return r;
+}
+
+type Member = { roles: string[]; premium_since: string | null } | null;
+
+/** Looks up the member with the bot token. Cached for 60 s per user in the edge cache. */
+async function getMember(env: Env, userId: string): Promise<Member> {
+  const cacheKey = new Request(`https://cache.migu/member/${env.GUILD_ID}/${userId}`);
+  const cache = (caches as any).default as Cache;
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit.json();
+  const r = await discord(`/guilds/${env.GUILD_ID}/members/${userId}`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
+  let member: Member;
+  if (r.status === 404) member = null;
+  else if (!r.ok) throw Object.assign(new Error(`Discord member lookup failed (${r.status})`), { status: 502 });
+  else { const m: any = await r.json(); member = { roles: m.roles ?? [], premium_since: m.premium_since ?? null }; }
+  await cache.put(cacheKey, new Response(JSON.stringify(member), { headers: { 'Cache-Control': 'max-age=60' } }));
+  return member;
+}
+
+function tierOf(env: Env, m: NonNullable<Member>): Tier {
+  const has = (id?: string) => !!id && m.roles.includes(id);
+  if (has(env.ROLE_DEVELOPER)) return 'developer';
+  if (has(env.ROLE_VIP)) return 'vip';
+  if (has(env.ROLE_CUSTOMER)) return (RANK.includes(env.CUSTOMER_TIER as Tier) ? env.CUSTOMER_TIER : 'booster') as Tier;
+  if (has(env.ROLE_BOOSTER) || m.premium_since) return 'booster';
+  return 'member';
+}
+
+type SessionRec = { user: DiscordUser; createdAt: number };
+
+async function session(env: Env, req: Request): Promise<SessionRec | null> {
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!auth.startsWith('Bearer ')) return null;
+  return env.SESSIONS.get<SessionRec>('s:' + (await sha256(auth.slice(7))), 'json');
+}
+
+async function requireMember(env: Env, req: Request) {
+  const s = await session(env, req);
+  if (!s) throw Object.assign(new Error('Session expired. Please sign in again.'), { status: 401, code: 'INVALID_SESSION' });
+  const m = await getMember(env, s.user.id);
+  if (!m) throw Object.assign(new Error('Not a member of the Migu Discord server.'), { status: 403, code: 'NOT_MEMBER' });
+  return { s, m, tier: tierOf(env, m) };
+}
+
+// ------------------------------------------------------------------ routes
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const p = url.pathname;
+
+  if (p === '/healthz') return json({ ok: true, catalog: CATALOG_VERSION });
+
+  if (p === '/v1/auth/config') return json({ clientId: env.DISCORD_CLIENT_ID, scopes: ['identify'] });
+
+  if (p === '/v1/auth/exchange' && req.method === 'POST') {
+    const body: any = await req.json().catch(() => ({}));
+    if (typeof body.code !== 'string' || !REDIRECT_RE.test(body.redirectUri ?? '')) return fail(400, 'BAD_REQUEST', 'Invalid sign-in request.');
+    const tok = await fetch('https://discord.com/api/v10/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code: body.code, redirect_uri: body.redirectUri,
+        client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET,
+      }),
+    });
+    if (!tok.ok) return fail(401, 'OAUTH_FAILED', 'Discord rejected the sign-in. Please try again.');
+    const { access_token } = await tok.json<any>();
+    const me = await discord('/users/@me', { headers: { Authorization: `Bearer ${access_token}` } });
+    if (!me.ok) return fail(401, 'OAUTH_FAILED', 'Could not read your Discord profile.');
+    const u: any = await me.json();
+    const user: DiscordUser = {
+      id: u.id, username: u.username, globalName: u.global_name ?? null,
+      avatarUrl: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null,
+    };
+    const raw = new Uint8Array(32);
+    crypto.getRandomValues(raw);
+    const token = b64(raw.buffer).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
+    await env.SESSIONS.put('s:' + (await sha256(token)), JSON.stringify({ user, createdAt: Date.now() } satisfies SessionRec), { expirationTtl: SESSION_TTL });
+    return json({ token });
+  }
+
+  if (p === '/v1/auth/logout' && req.method === 'POST') {
+    const auth = req.headers.get('Authorization') ?? '';
+    if (auth.startsWith('Bearer ')) await env.SESSIONS.delete('s:' + (await sha256(auth.slice(7))));
+    return json({ ok: true });
+  }
+
+  if (p === '/v1/me') {
+    const s = await session(env, req);
+    if (!s) return fail(401, 'INVALID_SESSION', 'Session expired. Please sign in again.');
+    const m = await getMember(env, s.user.id);
+    const tier = m ? tierOf(env, m) : 'member';
+    return sign(env, { userId: s.user.id, user: s.user, isMember: !!m, tier, roles: m ? [tier] : [], expiresAt: Date.now() + 15 * 60_000 });
+  }
+
+  if (p === '/v1/catalog') {
+    const { s, tier } = await requireMember(env, req);
+    const allowed = (t: Tier) => RANK.indexOf(tier) >= RANK.indexOf(t);
+    const catalog: Catalog & { expiresAt: number } = {
+      version: CATALOG_VERSION, issuedAt: Date.now(), expiresAt: Date.now() + 24 * 3600_000, userId: s.user.id, tier, features: FEATURES,
+      groups, presets,
+      tweaks: tweaks.map((t) => (allowed(t.tier) ? t : { ...t, actions: undefined })),
+      bios: bios.map((b) => (allowed(b.tier) ? b : { ...b, questionPattern: '$^', targetOptionPattern: '$^' })),
+      knownApps,
+      tools: { npi: { releasesApi: 'https://api.github.com/repos/Orbmu2k/nvidiaProfileInspector/releases/latest' } },
+    };
+    return sign(env, catalog);
+  }
+
+  if (p === '/v1/drivers') {
+    const { s, tier } = await requireMember(env, req);
+    if (RANK.indexOf(tier) < RANK.indexOf(FEATURES.driverLibrary)) return fail(403, 'LOCKED', 'Your role does not include the driver library.');
+    const list = drivers.filter((d) => RANK.indexOf(tier) >= RANK.indexOf(d.tier));
+    return sign(env, { userId: s.user.id, drivers: list, expiresAt: Date.now() + 3600_000 });
+  }
+
+  if (p === '/v1/content') return sign(env, { announcements, changelog, expiresAt: Date.now() + 7 * 86400_000 });
+
+  return fail(404, 'NOT_FOUND', 'Not found');
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    try { return await route(req, env); }
+    catch (e: any) { return fail(e.status ?? 500, e.code ?? 'SERVER_ERROR', e.message ?? 'Server error'); }
+  },
+};

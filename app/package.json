@@ -1,0 +1,84 @@
+{
+  "name": "migu-tweaking-utility",
+  "version": "1.0.0",
+  "description": "Premium Windows optimization utility by Migu Tweaks",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"node scripts/build-main.mjs --watch\" \"node scripts/wait-and-run.mjs\"",
+    "build:renderer": "vite build",
+    "build:main": "node scripts/build-main.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run build:renderer && npm run build:main",
+    "dist": "npm run build && electron-builder --win --x64",
+    "release": "npm run build && electron-builder --win --x64 --publish always"
+  },
+  "keywords": [],
+  "author": "Migu Tweaks",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "framer-motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "productName": "Migu Tweaking Utility",
+  "private": true,
+  "build": {
+    "appId": "com.migutweaks.utility",
+    "productName": "Migu Tweaking Utility",
+    "copyright": "Copyright © 2026 Migu Tweaks",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "dist-electron/main.js"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "artifactName": "MiguTweakingUtility-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Migu Tweaking Utility",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://updates.example.invalid/releases"
+      }
+    ]
+  }
+}
