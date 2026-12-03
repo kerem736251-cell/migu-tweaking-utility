@@ -24,12 +24,36 @@ public static class Api
 
     sealed record Signed(string Payload, string Sig);
 
+    static bool ManagedVerify(byte[] spki, byte[] data, byte[] sig)
+    {
+        if (sig.Length != 64) return false;
+        var pub = (Org.BouncyCastle.Crypto.Parameters.ECPublicKeyParameters)Org.BouncyCastle.Security.PublicKeyFactory.CreateKey(spki);
+        var signer = new Org.BouncyCastle.Crypto.Signers.ECDsaSigner();
+        signer.Init(false, pub);
+        var r = new Org.BouncyCastle.Math.BigInteger(1, sig, 0, 32);
+        var sv = new Org.BouncyCastle.Math.BigInteger(1, sig, 32, 32);
+        return signer.VerifySignature(SHA256.HashData(data), r, sv);
+    }
+
     public static T Verify<T>(string signedJson)
     {
         var s = JsonSerializer.Deserialize<Signed>(signedJson, Json.Options) ?? throw new MiguException("BAD_RESPONSE", "Malformed server response.");
-        using var ec = ECDsa.Create();
-        ec.ImportSubjectPublicKeyInfo(Convert.FromBase64String(AppConfig.SigningPublicKey), out _);
-        var ok = ec.VerifyData(Encoding.UTF8.GetBytes(s.Payload), Convert.FromBase64String(s.Sig), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        var data = Encoding.UTF8.GetBytes(s.Payload);
+        var sig = Convert.FromBase64String(s.Sig);
+        var key = Convert.FromBase64String(AppConfig.SigningPublicKey);
+        bool ok;
+        try
+        {
+            using var ec = ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(key, out _);
+            ok = ec.VerifyData(data, sig, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        }
+        catch (CryptographicException)
+        {
+            // Windows CNG needs the "CNG Key Isolation" (KeyIso) service, which some tweak tools disable.
+            // Fall back to a fully managed verifier so the app still works on those systems.
+            ok = ManagedVerify(key, data, sig);
+        }
         if (!ok) throw new MiguException("BAD_SIGNATURE", "Server response failed signature verification.");
         var node = JsonNode.Parse(s.Payload)!;
         var exp = node["expiresAt"]?.GetValue<double>() ?? 0;
