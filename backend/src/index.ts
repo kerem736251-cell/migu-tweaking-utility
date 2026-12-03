@@ -60,10 +60,16 @@ async function getMember(env: Env, userId: string): Promise<Member> {
   const cache = (caches as any).default as Cache;
   const hit = await cache.match(cacheKey);
   if (hit) return hit.json();
-  const r = await discord(`/guilds/${env.GUILD_ID}/members/${userId}`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
+  const r = await discord(`/guilds/${env.GUILD_ID}/members/${userId}`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN.trim().replace(/^Bot\s+/i, '')}` } });
   let member: Member;
   if (r.status === 404) member = null;
-  else if (!r.ok) throw Object.assign(new Error(`Discord member lookup failed (${r.status})`), { status: 502 });
+  else if (!r.ok) {
+    const body: any = await r.json().catch(() => ({}));
+    // 401 = bad bot token, 403 = bot is not in the server, 400 with code 10004/50035 = wrong GUILD_ID.
+    const reason = `${r.status}${body.code !== undefined ? ' code ' + body.code : ''}${body.message ? ': ' + body.message : ''}`;
+    console.log('member lookup failed:', reason);
+    throw Object.assign(new Error(`Discord member lookup failed (${reason})`), { status: 502 });
+  }
   else { const m: any = await r.json(); member = { roles: m.roles ?? [], premium_since: m.premium_since ?? null }; }
   await cache.put(cacheKey, new Response(JSON.stringify(member), { headers: { 'Cache-Control': 'max-age=60' } }));
   return member;
