@@ -51,7 +51,14 @@ public static class Api
     {
         _token = token;
         if (token == null || !SettingsStore.Current.RememberSession) { File.Delete(Paths.Session); return; }
-        File.WriteAllBytes(Paths.Session, ProtectedData.Protect(Encoding.UTF8.GetBytes(token), null, DataProtectionScope.CurrentUser));
+        try { File.WriteAllBytes(Paths.Session, ProtectedData.Protect(Encoding.UTF8.GetBytes(token), null, DataProtectionScope.CurrentUser)); }
+        catch (Exception e)
+        {
+            // DPAPI can fail on some systems (e.g. RPC "no more endpoints available"). Keep the session in memory
+            // for this run instead of failing the sign-in; the user just signs in again next start.
+            try { File.Delete(Paths.Session); } catch { }
+            Log.Write(LogLevel.Warning, "auth", "Could not store the session securely: " + e.Message);
+        }
     }
 
     public static async Task<string> Call(string path, object? body = null, bool auth = true, CancellationToken ct = default)
