@@ -38,8 +38,15 @@ public sealed class GpuPage : PageBase
         Add(tabs);
         body = new Region(() => _tab == "drivers"
             ? (State.Can(driverTier) ? new DriverLibrary() : U.LockedPanel(driverTier, L.T("gpu.tabDrivers")))
-            : U.Col(16, NpiPanel(), list));
+            : U.Col(16, NpiPanel(), Detach(list)));
         Add(body);
+    }
+
+    /// <summary>The tweak list is kept across tab switches; remove it from the previous panel before re-adding it.</summary>
+    static UIElement Detach(FrameworkElement e)
+    {
+        if (e.Parent is Panel p) p.Children.Remove(e);
+        return e;
     }
 
     UIElement? Overview()

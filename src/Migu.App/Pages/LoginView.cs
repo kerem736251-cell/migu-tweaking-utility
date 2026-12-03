@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -40,19 +40,22 @@ public sealed class LoginView : Grid
     static void Loop(Animatable target, DependencyProperty prop, double from, double to, double seconds, bool reverse = true, double delay = 0)
     {
         if (!Anim) return;
-        target.BeginAnimation(prop, new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
+        target.BeginAnimation(prop, Ambient(new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
         {
             AutoReverse = reverse, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(delay),
             EasingFunction = reverse ? new SineEase { EasingMode = EasingMode.EaseInOut } : null,
-        });
+        }));
     }
 
     static void Loop(UIElement target, DependencyProperty prop, double from, double to, double seconds, double delay = 0)
     {
         if (!Anim) return;
-        target.BeginAnimation(prop, new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
-        { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(delay), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+        target.BeginAnimation(prop, Ambient(new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
+        { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(delay), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }));
     }
+
+    /// <summary>Slow ambient loops (glows, drifts) run at 30 fps: visually the same, about half the render cost.</summary>
+    static T Ambient<T>(T t) where T : Timeline { Timeline.SetDesiredFrameRate(t, 30); return t; }
 
     static Color A(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
 
@@ -228,7 +231,7 @@ public sealed class LoginView : Grid
         {
             Loop(glow, DropShadowEffect.OpacityProperty, 0.18, 0.4, 3.2);
             var colorAnim = new ColorAnimation(Neon, NeonDim, TimeSpan.FromSeconds(4.5)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-            glow.BeginAnimation(DropShadowEffect.ColorProperty, colorAnim);
+            glow.BeginAnimation(DropShadowEffect.ColorProperty, Ambient(colorAnim));
         }
         var stack = new Grid();
         stack.Children.Add(glowLayer);
