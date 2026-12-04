@@ -93,44 +93,84 @@ public sealed class BiosPage : PageBase
 
     // ------------------------------------------------------------------ recommended settings
 
+    bool _onlyAvailable = true;
+    readonly HashSet<string> _open = new();
+
     UIElement TweaksCard()
     {
-        var matches = (State.Catalog?.Bios ?? new()).Select(tw =>
+        var all = (State.Catalog?.Bios ?? new()).Select(tw =>
         {
             var m = Bios.Match(tw, _dump!);
             var current = m?.Setting.Options.FirstOrDefault(o => o.Current);
             return (Tw: tw, Setting: m?.Setting, Target: m?.Option, Current: current, Applied: m != null && current?.Value == m.Value.Option.Value);
         }).ToList();
-        var pending = matches.Where(m => m.Setting != null && !m.Applied && State.Can(m.Tw.Tier)).ToList();
-        Btn? all = null;
+        var available = all.Count(m => m.Setting != null);
+        var unlocked = all.Count(m => State.Can(m.Tw.Tier));
+        // "Apply recommended" only touches recommended, unlocked settings that exist on this board; the rest are picked one by one.
+        var pending = all.Where(m => m.Tw.Recommended && m.Setting != null && !m.Applied && State.Can(m.Tw.Tier)).ToList();
+        Btn? applyRec = null;
         if (pending.Count > 0)
         {
-            all = new Btn(L.T("bios.applyAll", ("n", pending.Count)), "zap", BtnKind.Primary) { Busy = _applying };
-            all.Click += () => Apply(pending.Select(m => new BiosChange(m.Setting!.Index, m.Target!.Value)).ToList(), pending.Select(m => $"{L.Loc(m.Tw.Title)}: {m.Target!.Label}").ToList());
+            applyRec = new Btn(L.T("bios.applyRecommended", ("n", pending.Count)), "zap", BtnKind.Primary) { Busy = _applying };
+            applyRec.Click += () => Apply(pending.Select(m => new BiosChange(m.Setting!.Index, m.Target!.Value)).ToList(), pending.Select(m => $"{L.Loc(m.Tw.Title)}: {m.Target!.Label}").ToList());
         }
-        var rows = new StackPanel();
-        foreach (var m in matches)
+
+        var body = new StackPanel();
+        var summary = U.Split(
+            U.Txt(L.T("bios.summary", ("total", all.Count), ("avail", available), ("unlocked", unlocked)), 12.5, Theme.Muted, wrap: true),
+            new Segmented(new[] { ("avail", L.T("bios.filterAvailable")), ("all", L.T("bios.filterAll", ("n", all.Count))) }, id => (id == "avail") == _onlyAvailable, id => { _onlyAvailable = id == "avail"; _main?.Update(); }));
+        summary.Margin = new Thickness(0, 0, 0, 8);
+        body.Children.Add(summary);
+
+        var groups = (State.Catalog?.BiosGroups ?? new()).Select(g => (g.Id, Title: L.Loc(g.Title))).ToList();
+        foreach (var id in all.Select(m => m.Tw.Group ?? "").Distinct().Where(id => groups.All(g => g.Id != id))) groups.Add((id, L.T("bios.sectionOther")));
+
+        foreach (var (gid, gtitle) in groups)
         {
-            var locked = !State.Can(m.Tw.Tier);
-            var title = U.Row(7, U.Txt(L.Loc(m.Tw.Title), 13.5, Theme.Text, FontWeights.SemiBold), m.Tw.Recommended ? U.Chip(L.T("tweak.recommended"), "star") : null, U.Chip(L.T("restartShort.reboot"), "restart"));
-            var text = U.Col(3, title, U.Txt(L.Loc(m.Tw.Description), 12.5, Theme.Muted, wrap: true), U.Txt(L.T("tweak.consequences") + ": " + L.Loc(m.Tw.Consequences), 12, Theme.Muted, wrap: true),
-                m.Setting != null ? U.Mono($"{m.Setting.Question}: {m.Current?.Label} -> {m.Target?.Label}", 11.5, Theme.Text2) : null);
-            UIElement side;
-            if (locked) side = U.LockBadge(m.Tw.Tier);
-            else if (m.Setting == null) side = U.StatusPill(TweakStatus.Unavailable);
-            else
+            var items = all.Where(m => (m.Tw.Group ?? "") == gid && (!_onlyAvailable || m.Setting != null)).ToList();
+            if (items.Count == 0) continue;
+            var applied = items.Count(m => m.Applied);
+            var open = _open.Contains(gid);
+            var rows = new StackPanel { Visibility = open ? Visibility.Visible : Visibility.Collapsed };
+            foreach (var m in items) rows.Children.Add(TweakRow(m.Tw, m.Setting, m.Target, m.Current, m.Applied));
+
+            var chev = new ContentControl { Content = Icons.Get(open ? "chevronDown" : "chevronRight", 14, Theme.Muted), Focusable = false };
+            var head = U.Split(U.Row(8, chev, U.Txt(gtitle, 13.5, Theme.Text, FontWeights.SemiBold)),
+                U.Txt(L.T("bios.sectionCount", ("n", items.Count), ("applied", applied)), 12, Theme.Muted));
+            var headBox = new Border { Child = head, Padding = new Thickness(4, 10, 4, 10), Background = Theme.Transparent, Cursor = System.Windows.Input.Cursors.Hand, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0) };
+            headBox.MouseLeftButtonUp += (_, _) =>
             {
-                var b = new Btn(L.T("tweak.apply")) { Busy = _applying, Visibility = m.Applied ? Visibility.Collapsed : Visibility.Visible };
-                b.Click += () => Apply(new() { new BiosChange(m.Setting.Index, m.Target!.Value) }, new() { $"{L.Loc(m.Tw.Title)}: {m.Target.Label}" });
-                side = U.Row(10, m.Tw.Tier != Tier.Member ? U.TierBadge(m.Tw.Tier, true) : null, U.StatusPill(m.Applied ? TweakStatus.Applied : TweakStatus.NotApplied), b);
-            }
-            var row = U.Split(text, side);
-            row.Margin = new Thickness(0, 12, 0, 12);
-            if (locked) row.Opacity = 0.7;
-            if (rows.Children.Count > 0) rows.Children.Add(new Border { Height = 1, Background = Theme.Line });
-            rows.Children.Add(row);
+                var nowOpen = rows.Visibility != Visibility.Visible;
+                rows.Visibility = nowOpen ? Visibility.Visible : Visibility.Collapsed;
+                chev.Content = Icons.Get(nowOpen ? "chevronDown" : "chevronRight", 14, Theme.Muted);
+                if (nowOpen) _open.Add(gid); else _open.Remove(gid);
+            };
+            body.Children.Add(headBox);
+            body.Children.Add(rows);
         }
-        return U.Card(L.T("bios.tweaksTitle"), "zap", rows, all);
+        if (_onlyAvailable && available == 0) body.Children.Add(U.Empty("bios", L.T("bios.noneAvailable")));
+        return U.Card(L.T("bios.tweaksTitle"), "zap", body, applyRec);
+    }
+
+    UIElement TweakRow(BiosTweak tw, BiosSetting? setting, BiosOption? target, BiosOption? current, bool applied)
+    {
+        var locked = !State.Can(tw.Tier);
+        var title = U.Row(7, U.Txt(L.Loc(tw.Title), 13, Theme.Text, FontWeights.SemiBold), tw.Recommended ? U.Chip(L.T("tweak.recommended"), "star") : null);
+        var text = U.Col(3, title, U.Txt(L.Loc(tw.Description), 12.5, Theme.Muted, wrap: true), U.Txt(L.T("tweak.consequences") + ": " + L.Loc(tw.Consequences), 12, Theme.Muted, wrap: true),
+            setting != null && !locked ? U.Mono($"{setting.Question}: {current?.Label} -> {target?.Label}", 11.5, Theme.Text2) : null);
+        UIElement side;
+        if (locked) side = U.LockBadge(tw.Tier);
+        else if (setting == null) side = U.StatusPill(TweakStatus.Unavailable);
+        else
+        {
+            var b = new Btn(L.T("tweak.apply")) { Busy = _applying, Visibility = applied ? Visibility.Collapsed : Visibility.Visible };
+            b.Click += () => Apply(new() { new BiosChange(setting.Index, target!.Value) }, new() { $"{L.Loc(tw.Title)}: {target.Label}" });
+            side = U.Row(10, tw.Tier != Tier.Member ? U.TierBadge(tw.Tier, true) : null, U.StatusPill(applied ? TweakStatus.Applied : TweakStatus.NotApplied), b);
+        }
+        var row = U.Split(text, side);
+        row.Margin = new Thickness(26, 10, 4, 10);
+        if (locked) row.Opacity = 0.65;
+        return row;
     }
 
     // ------------------------------------------------------------------ raw editor (developer)

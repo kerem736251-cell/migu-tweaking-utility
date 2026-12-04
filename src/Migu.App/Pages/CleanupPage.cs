@@ -13,8 +13,12 @@ public sealed class CleanupPage : PageBase
         ("userTemp", "folder", "system"), ("winTemp", "folder", "system"), ("wuCache", "download", "system"), ("doCache", "globe", "system"),
         ("crashDumps", "error", "system"), ("winLogs", "logs", "system"),
         ("dxShader", "gpu", "cache"), ("nvShader", "gpu", "cache"), ("amdShader", "gpu", "cache"), ("thumbCache", "eye", "cache"), ("browserCache", "globe", "cache"),
+        ("launcherCache", "download", "cache"), ("appCache", "community", "cache"), ("steamShader", "gpu", "cache"),
+        ("prefetch", "layers", "deep"), ("gameLogs", "logs", "deep"), ("kernelDumps", "error", "deep"), ("memoryDump", "error", "deep"), ("oldDrivers", "settings", "deep"),
         ("recycleBin", "trash", "personal"),
     };
+    /// <summary>Needs administrator rights just to scan, so it is only scanned by Deep Scan, not when the page opens.</summary>
+    static readonly HashSet<string> OnDemand = new() { "oldDrivers" };
     static readonly HashSet<string> DefaultSel = new() { "userTemp", "winTemp", "dxShader", "nvShader", "amdShader", "crashDumps" };
 
     readonly HashSet<string> _sel = new(DefaultSel);
@@ -27,7 +31,7 @@ public sealed class CleanupPage : PageBase
         _main = new Region(Render);
         Add(_main);
         On(() => State.SystemChanged += _main.Update, () => State.SystemChanged -= _main.Update);
-        Scan(Cats.Select(c => c.Id));
+        Scan(Cats.Select(c => c.Id).Where(id => !OnDemand.Contains(id)));
     }
 
     void Update() => _main?.Update();
@@ -40,11 +44,19 @@ public sealed class CleanupPage : PageBase
         void Add(UIElement e) { if (col.Children.Count > 0 && e is FrameworkElement fe) fe.Margin = new Thickness(0, 18, 0, 0); col.Children.Add(e); }
         var sel = Selected();
         var total = sel.Sum(id => _scans[id].Bytes);
-        var rescan = new Btn(L.T("cleanup.rescan"), "refresh", BtnKind.Ghost) { Busy = _scanning };
-        rescan.Click += () => Scan(Cats.Select(c => c.Id));
+        var rescan = new Btn(L.T("cleanup.deepScan"), "search", BtnKind.Secondary) { Busy = _scanning };
+        rescan.Click += DeepScan;
         var clean = new Btn(L.T("cleanup.cleanSelected", ("size", L.Bytes(total))), "cleanup", BtnKind.Primary) { Busy = _cleaning, IsEnabled = sel.Count > 0 && !_scanning };
         clean.Click += Clean;
         Add(U.PageHeader("cleanup", L.T("nav.cleanup"), L.T("cleanup.subtitle"), rescan, clean));
+
+        // Total that can be reclaimed without touching personal files.
+        var reclaim = _scans.Where(kv => kv.Key != "recycleBin").Sum(kv => kv.Value.Bytes);
+        var totalRow = U.Split(
+            U.Col(2, new TextBlock { Text = L.Bytes(reclaim), FontSize = 28, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, FontFamily = Theme.Display },
+                U.Muted(_scanning ? L.T("cleanup.scanning") : L.T("cleanup.reclaimable", ("n", _scans.Count(kv => kv.Value.Bytes > 0 && kv.Key != "recycleBin"))), 12.5)),
+            new Btn(L.T("cleanup.selectAll"), "check", BtnKind.Ghost, () => { foreach (var kv in _scans) if (kv.Key != "recycleBin" && kv.Value.Bytes > 0) _sel.Add(kv.Key); Update(); }) { IsEnabled = !_scanning });
+        Add(U.Box(totalRow, Theme.Surface, Theme.Line, 12, new Thickness(18, 14, 18, 14)));
 
         // Storage + DISM
         var drives = U.Col(12, (State.System?.Drives ?? new()).Select(d =>
@@ -63,7 +75,7 @@ public sealed class CleanupPage : PageBase
                 _sel.Contains(c.Id) ? U.Chip(L.T("cleanup.selected"), "check") : new Btn(L.T("cleanup.select"), "plus", BtnKind.Ghost, () => { _sel.Add(c.Id); Update(); }))).ToArray());
         Add(new Layout(2).Put(storage, 0, 0).Put(U.Card(L.T("cleanup.recommendations"), "star", recBody), 0, 1));
 
-        foreach (var g in new[] { "system", "cache", "personal" })
+        foreach (var g in new[] { "system", "cache", "deep", "personal" })
         {
             var items = Cats.Where(c => c.Group == g).Select(c => (UIElement)Item(c.Id, c.Icon));
             Add(U.Card(L.T("cleanup.group." + g), null, U.Cols(g == "personal" ? 2 : 3, items, 12)));
@@ -109,6 +121,8 @@ public sealed class CleanupPage : PageBase
         Grid.SetColumn(side, 3); g.Children.Add(side);
         return U.Box(g, on ? Theme.Surface2 : Theme.Bg2, on ? Theme.Line3 : Theme.Line, 12, new Thickness(14));
     }
+
+    void DeepScan() => Scan(Cats.Select(c => c.Id));
 
     async void Scan(IEnumerable<string> ids)
     {
