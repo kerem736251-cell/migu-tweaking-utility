@@ -16,7 +16,7 @@ public sealed class GpuPage : PageBase
 
     public override void Build()
     {
-        Add(U.PageHeader("gpu", L.T("nav.gpu"), L.T("gpu.subtitle")));
+        Pin(U.PageHeader("gpu", L.T("nav.gpu"), L.T("gpu.subtitle")));
         var overview = new Region(Overview);
         Add(overview);
         _timer.Tick += async (_, _) => { _live = await Gpu.NvidiaSmi(); _liveLoaded = true; overview.Update(); };
@@ -33,16 +33,22 @@ public sealed class GpuPage : PageBase
         Region? body = null, tabs = null;
         tabs = new Region(() => new Tabs(new (string, string, string?, bool)[]
         {
-            ("tweaks", L.T("gpu.tabTweaks"), "sliders", false), ("drivers", L.T("gpu.tabDrivers"), "download", !State.Can(driverTier)),
+            ("tweaks", L.T("gpu.tabTweaks"), null, false), ("drivers", L.T("gpu.tabDrivers"), null, !State.Can(driverTier)),
         }, _tab, id => { _tab = id; tabs!.Update(); body!.Update(); }));
-        Add(tabs);
+        Pin(tabs);
         body = new Region(() => _tab == "drivers"
             ? (State.Can(driverTier) ? new DriverLibrary() : U.LockedPanel(driverTier, L.T("gpu.tabDrivers")))
-            : U.Col(16, NpiPanel(), Detach(list)));
+            : U.Col(16, NpiPanel(), DetachTb(list.Toolbar), Detach(list)));
         Add(body);
     }
 
     /// <summary>The tweak list is kept across tab switches; remove it from the previous panel before re-adding it.</summary>
+    static UIElement DetachTb(FrameworkElement e)
+    {
+        if (e.Parent is Panel p) p.Children.Remove(e);
+        return e;
+    }
+
     static UIElement Detach(FrameworkElement e)
     {
         if (e.Parent is Panel p) p.Children.Remove(e);

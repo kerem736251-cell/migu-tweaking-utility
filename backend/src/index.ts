@@ -29,7 +29,7 @@ export interface Env {
 }
 
 const CATALOG_VERSION = '2026.12.04-2';
-const FEATURES: FeatureGates = { bios: 'vip', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
+const FEATURES: FeatureGates = { bios: 'member', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
 const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
 const SESSION_TTL = 30 * 86400;
 const REDIRECT_RE = /^http:\/\/127\.0\.0\.1:(53682|53683|53684)\/callback$/;

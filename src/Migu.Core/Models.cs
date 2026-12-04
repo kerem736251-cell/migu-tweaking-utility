@@ -89,6 +89,8 @@ public sealed class BiosTweak
     public string QuestionPattern { get; set; } = "$^";
     public string TargetOptionPattern { get; set; } = "$^";
     public bool Recommended { get; set; }
+    /// <summary>BIOS section (cpu-power, memory, pcie ...); titles come from Catalog.BiosGroups.</summary>
+    public string? Group { get; set; }
 }
 
 public sealed class DriverEntry
@@ -152,6 +154,7 @@ public sealed class Catalog
     public List<Tweak> Tweaks { get; set; } = new();
     public List<Preset> Presets { get; set; } = new();
     public List<BiosTweak> Bios { get; set; } = new();
+    public List<TweakGroup>? BiosGroups { get; set; }
     public List<KnownApp> KnownApps { get; set; } = new();
     public JsonObject? Tools { get; set; }
 }

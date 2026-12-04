@@ -22,6 +22,8 @@ public sealed class MainWindow : Window
     readonly StackPanel _toasts = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 22, 22) };
     readonly ContentControl _maxIcon = new();
     readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+    readonly Border _pinned = new() { BorderBrush = Theme.Line, Padding = new Thickness(36, 24, 46, 14) };
+    readonly Grid _main = new();
     StackPanel? _nav;
     ContentControl? _profile;
     PageBase? _page;
@@ -38,7 +40,7 @@ public sealed class MainWindow : Window
         Background = Theme.Bg;
         Foreground = Theme.Text;
         FontFamily = Theme.Font;
-        FontSize = 13.5;
+        FontSize = 13;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         UseLayoutRounding = true;
         try
@@ -51,7 +53,6 @@ public sealed class MainWindow : Window
 
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _root.Background = new RadialGradientBrush(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), Color.FromArgb(0, 0xFF, 0xFF, 0xFF)) { Center = new Point(0.75, -0.1), GradientOrigin = new Point(0.75, -0.1), RadiusX = 0.7, RadiusY = 0.6 };
         _root.Children.Add(TitleBar());
         Grid.SetRow(_body, 1);
         _root.Children.Add(_body);
@@ -100,7 +101,7 @@ public sealed class MainWindow : Window
         Render();
         // --page=<id> opens a page directly (used for screenshots and support).
         var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?[7..];
-        if (State.Session != null && page is "home" or "windows" or "debloat" or "gpu" or "cleanup" or "logs" or "settings") Go(page!);
+        if (State.Session != null && page != null && Nav.Any(n => n.Id == page)) Go(page);
         if (State.Session != null) _ = State.RefreshStatuses();
         _authTimer.Start();
         _updateTimer.Start();
@@ -140,12 +141,20 @@ public sealed class MainWindow : Window
         _page = null;
         if (State.Auth.Status != AuthStatus.SignedIn) { _body.Content = new LoginView(this); return; }
         var g = new Grid();
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(248) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.Children.Add(Sidebar());
-        Grid.SetColumn(_scroll, 1);
-        if (_scroll.Parent is Grid old) old.Children.Remove(_scroll);
-        g.Children.Add(_scroll);
+        if (_main.Parent is Grid old) old.Children.Remove(_main);
+        if (_main.RowDefinitions.Count == 0)
+        {
+            _main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            _main.Children.Add(_pinned);
+            Grid.SetRow(_scroll, 1);
+            _main.Children.Add(_scroll);
+        }
+        Grid.SetColumn(_main, 1);
+        g.Children.Add(_main);
         _body.Content = g;
         Go(_pageId);
     }
@@ -157,7 +166,7 @@ public sealed class MainWindow : Window
         var g = new Grid { Background = Theme.Transparent };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var name = U.Txt("MIGU TWEAKING UTILITY", 10.5, Theme.Dim, FontWeights.SemiBold);
+        var name = U.Txt("Migu Tweaking Utility", 11.5, Theme.Muted);
         name.Margin = new Thickness(16, 0, 0, 0);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Typography.Capitals = FontCapitals.Normal;
@@ -169,7 +178,7 @@ public sealed class MainWindow : Window
         buttons.Children.Add(Caption(Icons.Get("close", 14), Close, true));
         Grid.SetColumn(buttons, 1);
         g.Children.Add(buttons);
-        return new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = g };
+        return new Border { Background = Theme.Sidebar, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = g };
     }
 
     static Border Caption(UIElement icon, Action click, bool close)
@@ -187,71 +196,85 @@ public sealed class MainWindow : Window
 
     // ------------------------------------------------------------------ sidebar
 
-    static readonly (string Id, string Icon)[] Nav =
+    // Sections: null = no heading. Order is the order in the sidebar.
+    static readonly (string Id, string Icon, string? Section)[] Nav =
     {
-        ("home", "home"), ("bios", "bios"), ("gpu", "gpu"), ("debloat", "debloat"), ("windows", "windows"), ("cleanup", "cleanup"),
-        ("logs", "logs"), ("settings", "settings"),
+        ("home", "home", null),
+        ("windows", "windows", "optimize"), ("debloat", "debloat", "optimize"), ("gpu", "gpu", "optimize"), ("bios", "bios", "optimize"), ("network", "wifi", "optimize"),
+        ("cleanup", "cleanup", "tools"), ("apps", "layers", "tools"), ("migulag", "globe", "tools"), ("ai", "cpu", "tools"), ("logs", "logs", "tools"),
+        ("settings", "settings", "more"), ("community", "community", "more"),
     };
 
     UIElement Sidebar()
     {
         var dock = new DockPanel { LastChildFill = true };
-        var brand = U.Row(12, Icons.Logo(42), U.Col(0, U.Txt("Migu", 17, Theme.Text, FontWeights.Bold, font: Theme.Display), U.Txt("TWEAKING UTILITY", 10.5, Theme.Muted, FontWeights.Medium)));
-        brand.Margin = new Thickness(8, 4, 8, 22);
+        var brand = U.Row(10, Icons.Logo(30), U.Txt("Migu", 15, Theme.Text, FontWeights.SemiBold, font: Theme.Display));
+        brand.Margin = new Thickness(10, 2, 8, 18);
         DockPanel.SetDock(brand, Dock.Top);
         dock.Children.Add(brand);
         _profile = new ContentControl();
         DockPanel.SetDock(_profile, Dock.Bottom);
         dock.Children.Add(_profile);
         _nav = new StackPanel();
-        dock.Children.Add(_nav);
+        dock.Children.Add(new ScrollViewer { Content = _nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         RenderNav();
         RenderProfile();
-        return new Border
-        {
-            BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(14, 18, 14, 14),
-            Background = new LinearGradientBrush(Color.FromArgb(5, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90),
-            Child = dock,
-        };
+        return new Border { Background = Theme.Sidebar, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10, 16, 10, 10), Child = dock };
     }
 
     void RenderNav()
     {
         if (_nav == null) return;
         _nav.Children.Clear();
-        for (var i = 0; i < Nav.Length; i++)
+        string? section = null;
+        foreach (var (id, icon, sec) in Nav)
         {
-            if (i == 6) _nav.Children.Add(new Border { Height = 1, Background = Theme.Line, Margin = new Thickness(10, 10, 10, 10) });
-            _nav.Children.Add(NavItem(Nav[i].Id, Nav[i].Icon));
+            if (sec != section && sec != null)
+            {
+                var h = U.Txt(sec == "more" ? "" : L.T("nav.section." + sec).ToUpperInvariant(), 10.5, Theme.Dim, FontWeights.SemiBold);
+                h.Margin = new Thickness(12, sec == "more" ? 10 : 18, 0, 6);
+                _nav.Children.Add(sec == "more" ? new Border { Height = 1, Background = Theme.Line, Margin = new Thickness(10, 14, 10, 8) } : h);
+            }
+            section = sec;
+            _nav.Children.Add(NavItem(id, icon));
         }
-        _nav.Children.Add(new Border { Height = 1, Background = Theme.Line, Margin = new Thickness(10, 10, 10, 10) });
-        _nav.Children.Add(NavItem("community", "community"));
     }
 
     Border NavItem(string id, string icon)
     {
         var active = _pageId == id;
-        var fg = active ? Theme.White : Theme.Muted;
-        var ic = Icons.Get(icon, 18);
-        // The active item's icon glows white.
-        if (active) ic.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.7 };
-        var row = U.Row(12, ic, U.Txt(L.T("nav." + id), 13.5, null, FontWeights.Medium));
-        var lockTier = id switch { "bios" => State.Catalog?.Features.Bios, _ => null };
-        if (lockTier is { } lt && !State.Can(lt)) row.Children.Add(new Border { Margin = new Thickness(8, 0, 0, 0), Child = Icons.Get("lock", 12, Theme.Dim) });
+        var fg = active ? Theme.White : Theme.Text2;
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var ic = Icons.Get(icon, 16);
+        ic.Margin = new Thickness(0, 0, 11, 0);
+        row.Children.Add(ic);
+        var label = U.Txt(L.T("nav." + id), 13, null, active ? FontWeights.Medium : FontWeights.Normal);
+        Grid.SetColumn(label, 1); row.Children.Add(label);
+        UIElement? tail = id switch
+        {
+            "migulag" => NavTag("Beta"),
+            "ai" => NavTag(L.T("nav.soon")),
+            _ => null,
+        };
+        var lockTier = id switch { "bios" => State.Catalog?.Features.Bios, "migulag" => Tier.Booster, _ => (Tier?)null };
+        if (lockTier is { } lt && !State.Can(lt)) tail = Icons.Get("lock", 12, Theme.Dim);
+        if (tail is FrameworkElement tf) { tf.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tf, 2); row.Children.Add(tf); }
         var b = new Border
         {
-            CornerRadius = Theme.RadiusSm, Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
-            Background = active ? Theme.Surface3 : Theme.Transparent, BorderBrush = active ? Theme.Line2 : Theme.Transparent, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
+            Background = active ? Theme.Surface3 : Theme.Transparent,
             Child = active
                 ? new Grid
                 {
                     Children =
                     {
-                        // Glowing accent bar on the active item's left edge.
                         new Border
                         {
-                            Width = 3, Height = 16, CornerRadius = new CornerRadius(2), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left,
-                            Margin = new Thickness(-12, 0, 0, 0), Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.8 },
+                            Width = 2, Height = 14, CornerRadius = new CornerRadius(1), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left,
+                            Margin = new Thickness(-10, 0, 0, 0), Effect = Fx.Glow(6, 0.6),
                         },
                         row,
                     },
@@ -259,31 +282,43 @@ public sealed class MainWindow : Window
                 : row,
         };
         TextElement.SetForeground(b, fg);
-        b.MouseEnter += (_, _) => { if (_pageId != id) { b.Background = Theme.Hover; TextElement.SetForeground(b, Theme.Text); } };
-        b.MouseLeave += (_, _) => { if (_pageId != id) { b.Background = Theme.Transparent; TextElement.SetForeground(b, Theme.Muted); } };
+        b.MouseEnter += (_, _) => { if (_pageId != id) { b.Background = Theme.Surface2; TextElement.SetForeground(b, Theme.Text); } };
+        b.MouseLeave += (_, _) => { if (_pageId != id) { b.Background = Theme.Transparent; TextElement.SetForeground(b, Theme.Text2); } };
         b.MouseLeftButtonUp += (_, _) => Go(id);
         return b;
     }
 
+    static Border NavTag(string text) => new()
+    {
+        BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1),
+        Child = U.Txt(text, 10, Theme.Muted, FontWeights.Medium),
+    };
+
     void RenderProfile()
     {
         if (_profile == null || State.Session is not { } s) return;
-        var avatar = Avatar(s.User, 36, s.Tier);
-        var name = U.Txt(s.User.Display, 13, Theme.Text, FontWeights.SemiBold);
-        var badge = U.TierBadge(s.Tier);
-        badge.HorizontalAlignment = HorizontalAlignment.Left;
-        var verified = U.Row(4, Icons.Get("verified", 12, Theme.Text2), U.Txt(L.T("auth.verifiedDiscord"), 11, Theme.Muted));
-        var meta = U.Col(3, name, badge, verified);
-        var row = U.Row(11, avatar, meta);
-        var rc = Roles.Color(s.Tier);
-        var b = new Border
-        {
-            CornerRadius = Theme.RadiusSm, Padding = new Thickness(10), Cursor = Cursors.Hand, Child = row, ToolTip = L.T("auth.verified"),
-            Background = new LinearGradientBrush(Color.FromArgb(0x1A, rc.R, rc.G, rc.B), Color.FromArgb(0x00, rc.R, rc.G, rc.B), 0) { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) },
-            BorderBrush = Roles.Brush(s.Tier, 0x45), BorderThickness = new Thickness(1),
-        };
-        b.MouseLeftButtonUp += (_, _) => Go("settings");
-        _profile.Content = b;
+        var avatar = Avatar(s.User, 30, s.Tier);
+        var name = U.Txt(s.User.Display, 12.5, Theme.Text, FontWeights.Medium);
+        var role = U.Txt(L.Tier(s.Tier), 11.5, Roles.Brush(s.Tier, 0xFF));
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        avatar.Margin = new Thickness(0, 0, 10, 0);
+        g.Children.Add(avatar);
+        var meta = U.Col(0, name, role);
+        meta.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(meta, 1); g.Children.Add(meta);
+        var gear = Icons.Get("settings", 15, Theme.Muted);
+        gear.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(gear, 2); g.Children.Add(gear);
+        var card = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Cursor = Cursors.Hand, Child = g, ToolTip = L.T("auth.verified"), Background = Theme.Transparent };
+        card.MouseEnter += (_, _) => card.Background = Theme.Surface2;
+        card.MouseLeave += (_, _) => card.Background = Theme.Transparent;
+        card.MouseLeftButtonUp += (_, _) => Go("settings");
+        var ver = U.Txt($"v{AppConfig.Version}  ·  {State.Catalog?.Version ?? "-"}", 10.5, Theme.Dim, font: Theme.Mono);
+        ver.Margin = new Thickness(10, 6, 0, 0);
+        _profile.Content = U.Col(0, new Border { Height = 1, Background = Theme.Line, Margin = new Thickness(2, 0, 2, 8) }, card, ver);
     }
 
     /// <summary>Discord avatar with a verified check. With a role, it gets a ring and a soft glow in the role's color.</summary>
@@ -296,9 +331,8 @@ public sealed class MainWindow : Window
             var c = Roles.Color(t);
             g.Children.Add(new Ellipse
             {
-                Margin = new Thickness(-3), StrokeThickness = size >= 48 ? 2.2 : 1.8,
-                Stroke = new LinearGradientBrush(Roles.Light(t), Color.FromArgb(0x90, c.R, c.G, c.B), 45),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = size * 0.35, ShadowDepth = 0, Opacity = 0.55 },
+                Margin = new Thickness(-2.5), StrokeThickness = size >= 48 ? 2 : 1.5,
+                Stroke = new SolidColorBrush(Color.FromArgb(0xD0, c.R, c.G, c.B)),
             });
             circle.Stroke = null;
         }
@@ -315,6 +349,7 @@ public sealed class MainWindow : Window
             ic.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(ic);
         }
+        if (size < 40) return g;
         var check = new Border
         {
             Width = size * 0.38, Height = size * 0.38, CornerRadius = new CornerRadius(size), Background = Theme.White, BorderBrush = Theme.Bg, BorderThickness = new Thickness(2),
@@ -338,16 +373,24 @@ public sealed class MainWindow : Window
             "bios" => new BiosPage(),
             "gpu" => new GpuPage(),
             "debloat" => new DebloatPage(),
-            "windows" => new WindowsPage(),
+            "windows" => new CategoryPage("windows"),
+            "network" => new CategoryPage("network"),
+            "apps" => new CategoryPage("apps"),
+            "migulag" => new SoonPage("migulag", Tier.Booster),
+            "ai" => new SoonPage("ai", null),
             "cleanup" => new CleanupPage(),
             "logs" => new LogsPage(),
             "settings" => new SettingsPage(this),
             "community" => new CommunityPage(),
             _ => new HomePage(this),
         };
-        page.MaxWidth = 1320;
-        page.Margin = new Thickness(32, 28, 32, 40);
+        page.MaxWidth = 1240;
         page.Build();
+        page.Pinned.MaxWidth = 1240;
+        _pinned.Child = page.Pinned.Children.Count > 0 ? page.Pinned : null;
+        _pinned.Visibility = page.Pinned.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pinned.BorderThickness = new Thickness(0, 0, 0, page.Pinned.Children.Count > 0 ? 1 : 0);
+        page.Margin = new Thickness(36, page.Pinned.Children.Count > 0 ? 20 : 26, 36, 40);
         _page = page;
         _scroll.Content = page;
         _scroll.ScrollToTop();

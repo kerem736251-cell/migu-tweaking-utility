@@ -84,20 +84,20 @@ public static class U
         return g;
     }
 
-    public static Border Box(UIElement child, Brush? bg = null, Brush? border = null, double radius = 14, Thickness? pad = null) => new()
+    public static Border Box(UIElement child, Brush? bg = null, Brush? border = null, double radius = 10, Thickness? pad = null) => new()
     {
         Child = child,
         Background = bg ?? Theme.Surface,
         BorderBrush = border ?? Theme.Line,
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(radius),
-        Padding = pad ?? new Thickness(18),
+        Padding = pad ?? new Thickness(16),
     };
 
     public static Border IconTile(string icon, double size = 36, double iconSize = 17, Brush? fg = null) => new()
     {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3),
-        Background = Theme.Surface3, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
+        Width = size, Height = size, CornerRadius = new CornerRadius(Math.Round(size * 0.22)),
+        Background = Theme.Surface3, BorderBrush = Theme.Line, BorderThickness = new Thickness(1),
         Child = Icons.Get(icon, iconSize, fg ?? Theme.Text),
     };
 
@@ -106,13 +106,14 @@ public static class U
         var col = new StackPanel();
         if (title != null || actions.Any(a => a != null))
         {
-            var head = Row(9, icon != null ? Icons.Get(icon, 16, Theme.Text2) : null, title != null ? Txt(title, 14, Theme.Text, FontWeights.SemiBold) : null);
+            var head = Row(8, icon != null ? Icons.Get(icon, 14, Theme.Muted) : null, title != null ? Txt(title, Theme.FsBody, Theme.Text, FontWeights.SemiBold) : null);
             var split = Split(head, actions);
-            split.Margin = new Thickness(0, 0, 0, 14);
+            split.MinHeight = 28;
+            split.Margin = new Thickness(0, 0, 0, 12);
             col.Children.Add(split);
         }
         col.Children.Add(body);
-        return Box(col, pad: new Thickness(20, 18, 20, 20));
+        return Box(col, pad: new Thickness(16, 12, 16, 16));
     }
 
     public static Border Chip(string text, string? icon = null, Brush? fg = null, Brush? bg = null, Brush? border = null)
@@ -120,9 +121,9 @@ public static class U
         var f = fg ?? Theme.Text2;
         return new Border
         {
-            Background = bg ?? Theme.Surface3, BorderBrush = border ?? Theme.Line2, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(8, 2, 8, 3), VerticalAlignment = VerticalAlignment.Center,
-            Child = Row(5, icon != null ? Icons.Get(icon, 11, f, 1.9) : null, Txt(text, 11.5, f, FontWeights.Medium)),
+            Background = bg ?? Theme.Surface3, BorderBrush = border ?? Theme.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 1, 6, 2), VerticalAlignment = VerticalAlignment.Center,
+            Child = Row(4, icon != null ? Icons.Get(icon, 10.5, f, 1.9) : null, Txt(text, Theme.FsLabel, f, FontWeights.Medium)),
         };
     }
 
@@ -142,9 +143,8 @@ public static class U
         var dot = s switch { TweakStatus.Applied => Theme.White, TweakStatus.Partial => Theme.Warn, _ => Theme.Dim };
         return new Border
         {
-            CornerRadius = new CornerRadius(20), Padding = new Thickness(8, 2, 9, 3), VerticalAlignment = VerticalAlignment.Center,
-            Background = s == TweakStatus.Applied ? Theme.Surface4 : Theme.Transparent, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
-            Child = Row(6, new Ellipse { Width = 6, Height = 6, Fill = dot }, Txt(L.T("status." + key), 11.5, s == TweakStatus.Applied ? Theme.Text : Theme.Muted, FontWeights.Medium)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = Row(6, new Ellipse { Width = 6, Height = 6, Fill = dot }, Txt(L.T("status." + key), Theme.FsSmall, s == TweakStatus.Applied ? Theme.Text : Theme.Muted)),
         };
     }
 
@@ -166,7 +166,8 @@ public static class U
 
     public static FrameworkElement PageHeader(string icon, string title, string? subtitle, params UIElement?[] actions)
     {
-        var left = Row(14, IconTile(icon, 42, 20), Col(2, Txt(title, 24, Theme.Text, FontWeights.SemiBold, font: Theme.Display), subtitle != null ? Muted(subtitle, 13) : null));
+        var t = Txt(title, Theme.FsTitle, Theme.Text, FontWeights.SemiBold, font: Theme.Display);
+        var left = Col(4, t, subtitle != null ? Txt(subtitle, Theme.FsBody, Theme.Muted) : null);
         var s = Split(left, actions);
         s.Margin = new Thickness(0, 0, 0, 4);
         return s;
@@ -174,9 +175,9 @@ public static class U
 
     public static FrameworkElement Empty(string icon, string title, string? body = null, UIElement? action = null)
     {
-        var tile = IconTile(icon, 46, 22, Theme.Muted);
+        var tile = IconTile(icon, 36, 17, Theme.Muted);
         tile.HorizontalAlignment = HorizontalAlignment.Center;
-        var col = Col(10, tile, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+        var col = Col(10, tile, new TextBlock { Text = title, FontSize = Theme.FsBody, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
             body != null ? new TextBlock { Text = body, FontSize = 12.5, Foreground = Theme.Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 } : null);
         if (action is FrameworkElement a) { a.HorizontalAlignment = HorizontalAlignment.Center; a.Margin = new Thickness(0, 6, 0, 0); col.Children.Add(a); }
         col.HorizontalAlignment = HorizontalAlignment.Center;
@@ -231,7 +232,7 @@ public static class U
     /// <summary>A list row: icon tile, title + subtitle, optional right side.</summary>
     public static Grid ListRow(string icon, string title, string? sub, UIElement? right = null, Brush? iconFg = null, bool wrapSub = false)
     {
-        var tile = IconTile(icon, 30, 14, iconFg ?? Theme.Text2);
+        var tile = IconTile(icon, 28, 14, iconFg ?? Theme.Text2);
         tile.Margin = new Thickness(0, 0, 12, 0);
         tile.VerticalAlignment = VerticalAlignment.Top;
         var text = Col(1, Txt(title, 13, Theme.Text, FontWeights.Medium), sub != null ? Txt(sub, 12, Theme.Muted, wrap: wrapSub) : null);
@@ -273,8 +274,8 @@ public static class U
         e.Opacity = 0;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var begin = TimeSpan.FromMilliseconds(delayMs);
-        e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240)) { BeginTime = begin, EasingFunction = ease });
-        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(dy, 0, TimeSpan.FromMilliseconds(260)) { BeginTime = begin, EasingFunction = ease });
+        e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { BeginTime = begin, EasingFunction = ease });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Math.Min(dy, 4), 0, TimeSpan.FromMilliseconds(180)) { BeginTime = begin, EasingFunction = ease });
     }
 
     public static void Open(string url)
@@ -317,15 +318,15 @@ public sealed class Btn : Border
     {
         _kind = kind;
         _icon = icon;
-        CornerRadius = new CornerRadius(big ? 12 : 9);
+        CornerRadius = new CornerRadius(big ? 8 : 6);
         BorderThickness = new Thickness(1);
-        Padding = text == null ? new Thickness(8) : big ? new Thickness(22, 12, 22, 12) : new Thickness(13, 7, 14, 8);
+        Padding = text == null ? new Thickness(6) : big ? new Thickness(18, 10, 18, 10) : new Thickness(11, 5, 12, 6);
         Cursor = Cursors.Hand;
         Focusable = true;
         FocusVisualStyle = null;
         VerticalAlignment = VerticalAlignment.Center;
         SnapsToDevicePixels = true;
-        if (text != null) _label = new TextBlock { Text = text, FontSize = big ? 14.5 : 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        if (text != null) _label = new TextBlock { Text = text, FontSize = big ? 14 : 12.5, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
         Child = _row;
         Rebuild();
         if (onClick != null) Click += onClick;
@@ -351,13 +352,13 @@ public sealed class Btn : Border
     void Rebuild()
     {
         _row.Children.Clear();
-        var size = _label?.FontSize > 14 ? 18 : 15;
+        var size = _label?.FontSize >= 14 ? 17 : 14;
         if (_busy) _row.Children.Add(new Spinner(size - 1, Foreground()));
         else if (_icon == "discord") _row.Children.Add(Icons.Brand("discord", size + 3));
         else if (_icon != null) _row.Children.Add(Icons.Get(_icon, size));
         if (_label != null)
         {
-            if (_row.Children.Count > 0) _label.Margin = new Thickness(8, 0, 0, 0);
+            if (_row.Children.Count > 0) _label.Margin = new Thickness(7, 0, 0, 0);
             _row.Children.Add(_label);
         }
     }
@@ -393,10 +394,10 @@ public sealed class Toggle : Border
 
     public Toggle(bool on, Action<bool>? onChange = null, string? label = null)
     {
-        Width = 40; Height = 23; CornerRadius = new CornerRadius(12); BorderThickness = new Thickness(1);
+        Width = 34; Height = 20; CornerRadius = new CornerRadius(10); BorderThickness = new Thickness(1);
         Cursor = Cursors.Hand; VerticalAlignment = VerticalAlignment.Center; Focusable = true; FocusVisualStyle = null;
         if (label != null) System.Windows.Automation.AutomationProperties.SetName(this, label);
-        _knob = new Border { Width = 15, Height = 15, CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 0, 0), RenderTransform = _move };
+        _knob = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 0, 0), RenderTransform = _move };
         Child = _knob;
         _on = on;
         if (onChange != null) Changed += onChange;
@@ -413,12 +414,11 @@ public sealed class Toggle : Border
 
     void Paint(bool animate)
     {
-        Background = _on ? Theme.White : Theme.Surface3;
-        BorderBrush = _on ? Theme.White : Theme.Line3;
-        _knob.Background = _on ? Theme.Black : Theme.Muted;
-        Effect = _on && IsEnabled ? Fx.Glow(12, 0.45) : null;
-        var x = _on ? 17.0 : 0.0;
-        if (animate && Theme.Animations) _move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase() });
+        Background = _on ? Theme.White : Theme.Surface4;
+        BorderBrush = _on ? Theme.White : Theme.Line2;
+        _knob.Background = _on ? Theme.Black : Theme.Text2;
+        var x = _on ? 14.0 : 0.0;
+        if (animate && Theme.Animations) _move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         else { _move.BeginAnimation(TranslateTransform.XProperty, null); _move.X = x; }
         Opacity = IsEnabled ? 1 : 0.35;
         Cursor = IsEnabled && !_busy ? Cursors.Hand : Cursors.Arrow;
@@ -435,7 +435,7 @@ public sealed class Check : StackPanel
     public Check(bool on, string? label = null, Action<bool>? onChange = null)
     {
         Orientation = Orientation.Horizontal; Cursor = Cursors.Hand; Background = Theme.Transparent; VerticalAlignment = VerticalAlignment.Center;
-        _box = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        _box = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
         Children.Add(_box);
         if (label != null) { var t = U.Txt(label, 12.5, Theme.Text2, wrap: true); t.Margin = new Thickness(9, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; Children.Add(t); }
         _on = on;
@@ -462,21 +462,21 @@ public sealed class SearchBox : Border
 
     public SearchBox(string? placeholder = null, Action<string>? onChange = null, double width = 230, string icon = "search", string text = "")
     {
-        Width = width; CornerRadius = new CornerRadius(9); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Bg2;
-        Padding = new Thickness(10, 0, 6, 0); Height = 34; VerticalAlignment = VerticalAlignment.Center;
+        Width = width; CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Surface;
+        Padding = new Thickness(9, 0, 5, 0); Height = 32; VerticalAlignment = VerticalAlignment.Center;
         Box = new TextBox
         {
             Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Theme.Text, CaretBrush = Theme.White,
-            SelectionBrush = Theme.Line3, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, Text = text,
+            SelectionBrush = Theme.Line3, FontSize = 12.5, VerticalContentAlignment = VerticalAlignment.Center, Text = text,
         };
-        var ph = new TextBlock { Text = placeholder ?? L.T("common.search"), Foreground = Theme.Dim, FontSize = 13, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
+        var ph = new TextBlock { Text = placeholder ?? L.T("common.search"), Foreground = Theme.Muted, FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
         var clear = new Btn(null, "close", BtnKind.Ghost) { Padding = new Thickness(4), Visibility = Visibility.Collapsed };
         clear.Click += () => Box.Text = "";
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var ic = Icons.Get(icon, 15, Theme.Muted);
+        var ic = Icons.Get(icon, 14, Theme.Muted);
         ic.Margin = new Thickness(0, 0, 6, 0);
         g.Children.Add(ic);
         var host = new Grid { Children = { Box, ph } };
@@ -511,7 +511,7 @@ public sealed class Dropdown<T> : Border
     {
         _items = items.ToList();
         _value = value;
-        Width = width; Height = 34; CornerRadius = new CornerRadius(9); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Bg2;
+        Width = width; Height = 32; CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Surface;
         Padding = new Thickness(11, 0, 9, 0); Cursor = Cursors.Hand; VerticalAlignment = VerticalAlignment.Center;
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -568,9 +568,9 @@ public sealed class Tabs : StackPanel
         {
             var on = id == active;
             var fg = on ? Theme.White : Theme.Muted;
-            var content = U.Row(7, icon != null ? Icons.Get(icon, 15, fg) : null, U.Txt(label, 13, fg, FontWeights.SemiBold), locked ? Icons.Get("lock", 12, Theme.Dim) : null);
-            var underline = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = on ? Theme.White : Theme.Transparent, Margin = new Thickness(0, 9, 0, 0) };
-            var tab = new StackPanel { Margin = new Thickness(0, 0, 24, 0), Cursor = Cursors.Hand, Background = Theme.Transparent, Children = { content, underline } };
+            var content = U.Row(6, icon != null ? Icons.Get(icon, 14, fg) : null, U.Txt(label, Theme.FsBody, fg, FontWeights.Medium), locked ? Icons.Get("lock", 11, Theme.Dim) : null);
+            var underline = new Border { Height = 2, Background = on ? Theme.White : Theme.Transparent, Margin = new Thickness(0, 10, 0, -1) };
+            var tab = new StackPanel { Margin = new Thickness(0, 0, 20, 0), Cursor = Cursors.Hand, Background = Theme.Transparent, Children = { content, underline } };
             tab.MouseEnter += (_, _) => { if (!on) TextElement.SetForeground(tab, Theme.Text); };
             tab.MouseLeftButtonUp += (_, _) => { if (!on) onChange(id); };
             Children.Add(tab);
@@ -583,16 +583,16 @@ public sealed class Segmented : Border
 {
     public Segmented(IEnumerable<(string Id, string Label)> items, Func<string, bool> isOn, Action<string> onClick)
     {
-        CornerRadius = new CornerRadius(9); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Bg2; Padding = new Thickness(3); VerticalAlignment = VerticalAlignment.Center;
+        CornerRadius = new CornerRadius(7); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Surface; Padding = new Thickness(2); VerticalAlignment = VerticalAlignment.Center;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (id, label) in items)
         {
             var on = isOn(id);
             var b = new Border
             {
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 5, 11, 6), Cursor = Cursors.Hand,
+                CornerRadius = new CornerRadius(5), Padding = new Thickness(10, 4, 10, 5), Cursor = Cursors.Hand,
                 Background = on ? Theme.Surface4 : Theme.Transparent,
-                Child = U.Txt(label, 12.5, on ? Theme.White : Theme.Muted, FontWeights.SemiBold),
+                Child = U.Txt(label, 12, on ? Theme.White : Theme.Muted, FontWeights.Medium),
             };
             b.MouseLeftButtonUp += (_, _) => onClick(id);
             row.Children.Add(b);
@@ -604,11 +604,11 @@ public sealed class Segmented : Border
 /// <summary>Horizontal progress bar (0..1).</summary>
 public sealed class Progress : Border
 {
-    readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = Theme.White };
+    readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2), Background = Theme.White };
     double _value;
     public Progress(double value = 0, bool danger = false, double height = 6)
     {
-        Height = height; CornerRadius = new CornerRadius(3); Background = Theme.Surface4; Child = _fill;
+        Height = height; CornerRadius = new CornerRadius(2); Background = Theme.Surface4; Child = _fill;
         if (danger) _fill.Background = Theme.Err;
         _value = value;
         SizeChanged += (_, _) => Update();

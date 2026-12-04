@@ -15,16 +15,16 @@ public sealed class DebloatPage : PageBase
     public override void Build()
     {
         _list = new TweakList("debloat");
-        var search = new SearchBox(null, q => _list.Search = q);
-        var header = new Region(() => U.PageHeader("debloat", L.T("nav.debloat"), L.T("debloat.subtitle"), _tab == "tweaks" ? search : null));
-        Add(header);
-        Region? tabs = null;
+        Pin(U.PageHeader("debloat", L.T("nav.debloat"), L.T("debloat.subtitle")));
+        Region? tabs = null, tools = null;
         tabs = new Region(() => new Tabs(new (string, string, string?, bool)[]
         {
-            ("tweaks", L.T("debloat.tabTweaks"), "sliders", false), ("apps", L.T("debloat.tabApps"), "layers", false),
-            ("startup", L.T("debloat.tabStartup"), "power", false), ("features", L.T("debloat.tabFeatures"), "windows", false),
-        }, _tab, id => { _tab = id; tabs!.Update(); header.Update(); _body!.Update(); }));
-        Add(tabs);
+            ("tweaks", L.T("debloat.tabTweaks"), null, false), ("apps", L.T("debloat.tabApps"), null, false),
+            ("startup", L.T("debloat.tabStartup"), null, false), ("features", L.T("debloat.tabFeatures"), null, false),
+        }, _tab, id => { _tab = id; tabs!.Update(); tools!.Update(); _body!.Update(); }));
+        Pin(tabs);
+        tools = new Region(() => _tab == "tweaks" ? Detach(_list.Toolbar) : null);
+        Pin(tools);
         _body = new Region(() => _tab switch
         {
             "apps" => new AppsPanel(),
@@ -34,6 +34,12 @@ public sealed class DebloatPage : PageBase
         });
         Add(_body);
         On(() => State.Changed += _list.Update, () => State.Changed -= _list.Update);
+    }
+
+    static UIElement Detach(FrameworkElement e)
+    {
+        if (e.Parent is ContentControl c) c.Content = null;
+        return e;
     }
 
     // ------------------------------------------------------------------ preinstalled apps

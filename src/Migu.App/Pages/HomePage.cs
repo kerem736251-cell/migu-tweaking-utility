@@ -1,144 +1,124 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Input;
 using Migu.App.Ui;
 using Migu.Core;
 
 namespace Migu.App.Pages;
 
+/// <summary>Dashboard: live load, optimization score, open recommendations, system facts, presets and recent activity.</summary>
 public sealed class HomePage : PageBase
 {
     readonly MainWindow _w;
-    Region? _hw, _rec, _recent, _ops, _tiers, _score;
+    Region? _rec, _ops, _score, _sys, _presets;
+    readonly Sparkline _cpuLine = new() { Height = 52 }, _gpuLine = new() { Height = 52 }, _ramLine = new() { Height = 52 };
+    readonly TextBlock _cpuVal = Big(), _gpuVal = Big(), _ramVal = Big(), _ramSub = U.Txt("", Theme.FsSmall, Theme.Muted), _cpuSub = U.Txt("", Theme.FsSmall, Theme.Muted), _gpuSub = U.Txt("", Theme.FsSmall, Theme.Muted);
 
     public HomePage(MainWindow w) { _w = w; }
+
+    static TextBlock Big() => U.Txt("–", 26, Theme.Text, FontWeights.SemiBold, font: Theme.Display);
 
     public override void Build()
     {
         var s = State.Session!;
         var hour = DateTime.Now.Hour;
         var greet = L.T(hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening");
+        var refresh = new Btn(L.T("common.refresh"), "refresh", BtnKind.Ghost) { Busy = State.Detecting };
+        refresh.Click += async () => { refresh.Busy = true; await State.RefreshStatuses(); refresh.Busy = false; };
+        Pin(U.PageHeader("home", $"{greet}, {s.User.Display}", L.T("home.subtitle"), refresh));
 
-        // Hero
-        var avatar = MainWindow.Avatar(s.User, 60, s.Tier);
-        var meta = U.Row(10, U.TierBadge(s.Tier), U.Chip(L.T("auth.verifiedDiscord"), "verified", Theme.Text), U.Muted("@" + s.User.Username, 12, false));
-        var left = U.Row(18, avatar, U.Col(4, U.Txt(greet.ToUpperInvariant(), 11, Theme.Muted, FontWeights.SemiBold), U.Txt(L.T("home.welcome", ("name", s.User.Display)), 26, Theme.Text, FontWeights.SemiBold, font: Theme.Display), meta));
-        var stats = U.Col(12, Stat(L.T("home.appVersion"), "v" + AppConfig.Version), Stat(L.T("home.library"), State.Catalog?.Version ?? "-"));
-        stats.VerticalAlignment = VerticalAlignment.Center;
+        // Live load + score
         _score = new Region(Score);
-        var divider = new Border { Width = 1, Background = Theme.Line2, Margin = new Thickness(4, 6, 4, 6) };
-        var hero = U.Box(U.Split(left, _score, divider, stats), pad: new Thickness(26, 22, 26, 22));
-        hero.Background = Fx.HeroBg();
-        hero.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-        Add(hero);
-
-        _hw = new Region(Hardware);
-        Add(_hw);
-
-        // Quick actions
-        var quick = new[] { ("bios", "bios"), ("gpu", "gpu"), ("debloat", "debloat"), ("windows", "windows"), ("cleanup", "cleanup") }
-            .Select(q => (UIElement)Quick(q.Item1, q.Item2));
-        Add(new Border { Child = U.Cols(5, quick) });
+        Add(U.Cols(4, new UIElement[]
+        {
+            Metric("CPU", _cpuVal, _cpuSub, _cpuLine),
+            Metric("GPU", _gpuVal, _gpuSub, _gpuLine),
+            Metric(L.T("hw.ram"), _ramVal, _ramSub, _ramLine),
+            _score,
+        }, 12));
+        Action sample = OnSample;
+        On(() => Perf.Sampled += sample, () => Perf.Sampled -= sample);
+        OnSample();
 
         _rec = new Region(Recommended);
-        _recent = new Region(RecentTweaks);
+        _sys = new Region(SystemCard);
+        _presets = new Region(Presets);
         _ops = new Region(RecentOps);
-        _tiers = new Region(TierCards);
-        var layout = new Layout(3)
-            .Put(_rec, 0, 0, 2)
-            .Put(U.Card(L.T("home.community"), "community", U.Col(10, Social.All())), 0, 2)
-            .Put(_recent, 1, 0)
-            .Put(_ops, 1, 1)
-            .Put(Announcements(), 1, 2)
-            .Put(Updates(), 2, 0)
-            .Put(_tiers, 2, 1, 2);
-        Add(new Border { Child = layout });
+        Add(new Border
+        {
+            Child = new Layout(3, 12)
+                .Put(_rec, 0, 0, 2)
+                .Put(_sys, 0, 2)
+                .Put(_presets, 1, 0)
+                .Put(_ops, 1, 1)
+                .Put(News(), 1, 2),
+        });
 
         On(() => State.Changed += Refresh, () => State.Changed -= Refresh);
-        On(() => State.SystemChanged += _hw.Update, () => State.SystemChanged -= _hw.Update);
+        Action sysChanged = () => { _sys.Update(); Names(); };
+        On(() => State.SystemChanged += sysChanged, () => State.SystemChanged -= sysChanged);
+        Names();
         Action<LogEntry> onLog = _ => Dispatcher.BeginInvoke(_ops.Update);
         On(() => Log.Added += onLog, () => Log.Added -= onLog);
     }
 
-    void Refresh() { _rec?.Update(); _recent?.Update(); _tiers?.Update(); _score?.Update(); }
+    void Refresh() { _rec?.Update(); _score?.Update(); _presets?.Update(); }
 
-    /// <summary>Optimization score: share of the recommended tweaks (that this PC and role can use) that are applied.</summary>
+    void Names()
+    {
+        var sys = State.System;
+        _cpuSub.Text = sys?.CpuName ?? "";
+        _gpuSub.Text = (sys?.Nvidia ?? sys?.Gpus.FirstOrDefault())?.Name ?? "";
+    }
+
+    void OnSample()
+    {
+        _cpuVal.Text = Perf.Cpu.Count == 0 ? "–" : $"{Perf.Last(Perf.Cpu):0}%";
+        _gpuVal.Text = !Perf.GpuAvailable ? "n/a" : Perf.Gpu.Count == 0 ? "–" : $"{Perf.Last(Perf.Gpu):0}%";
+        _ramVal.Text = Perf.Ram.Count == 0 ? "–" : $"{Perf.Last(Perf.Ram):0}%";
+        _ramSub.Text = Perf.RamTotalGb > 0 ? $"{Perf.RamUsedGb:0.0} / {Perf.RamTotalGb:0} GB" : "";
+        _cpuLine.Set(Perf.Cpu);
+        _gpuLine.Set(Perf.Gpu);
+        _ramLine.Set(Perf.Ram);
+    }
+
+    static Border Metric(string label, TextBlock value, TextBlock sub, Sparkline line)
+    {
+        sub.MaxWidth = 220;
+        var head = U.Split(U.Txt(label.ToUpperInvariant(), Theme.FsLabel, Theme.Muted, FontWeights.SemiBold), U.Txt(L.T("home.live"), 10.5, Theme.Dim));
+        line.Margin = new Thickness(0, 10, 0, 0);
+        return U.Box(U.Col(4, head, value, sub, line), Theme.Surface, Theme.Line, 10, new Thickness(16, 14, 16, 12));
+    }
+
+    /// <summary>Optimization score: share of the recommended tweaks (usable on this PC with this role) that are applied.</summary>
     UIElement Score()
     {
         var rec = (State.Catalog?.Tweaks ?? new()).Where(t => t.Recommended && !t.Locked && State.StatusOf(t) is not (TweakStatus.Unavailable or TweakStatus.Unknown)).ToList();
         var applied = rec.Count(t => State.StatusOf(t) == TweakStatus.Applied);
         var v = rec.Count == 0 ? 0 : (double)applied / rec.Count;
         var pct = (int)Math.Round(v * 100);
-        var ring = Fx.ScoreRing("home.score", v, 86, State.Statuses.Count == 0 ? "–" : pct.ToString(), L.T("home.scoreOf"));
-        var level = L.T(pct >= 80 ? "home.scoreHigh" : pct >= 40 ? "home.scoreMid" : "home.scoreLow");
-        var text = U.Col(4, U.Txt(L.T("home.score").ToUpperInvariant(), 10.5, Theme.Muted, FontWeights.SemiBold), U.Txt(level, 17, Theme.White, FontWeights.SemiBold, font: Theme.Display),
-            U.Txt(L.T("home.scoreSub", ("a", applied), ("n", rec.Count)), 12, Theme.Muted));
+        var ready = State.Statuses.Count > 0;
+        var ring = Fx.ScoreRing("home.score", v, 76, ready ? pct.ToString() : "–");
+        var level = !ready ? L.T("home.scoreWait") : L.T(pct >= 80 ? "home.scoreHigh" : pct >= 40 ? "home.scoreMid" : "home.scoreLow");
+        var text = U.Col(3, U.Txt(level, Theme.FsSection, Theme.Text, FontWeights.SemiBold), U.Txt(L.T("home.scoreSub", ("a", applied), ("n", rec.Count)), Theme.FsSmall, Theme.Muted, wrap: true));
         text.VerticalAlignment = VerticalAlignment.Center;
-        return U.Row(16, ring, text);
-    }
-
-    static UIElement Stat(string label, string value) => U.Col(2, U.Txt(label, 11.5, Theme.Muted), U.Txt(value, 15, Theme.Text, FontWeights.SemiBold));
-
-    UIElement Hardware()
-    {
-        var sys = State.System;
-        var gpu = sys?.Nvidia ?? sys?.Gpus.FirstOrDefault();
-        return U.Cols(4, new UIElement[]
-        {
-            HwTile("cpu", L.T("hw.cpu"), sys?.CpuName, sys != null ? L.T("hw.cores", ("c", sys.Cores), ("t", sys.Threads)) : null),
-            HwTile("gpu", L.T("hw.gpu"), gpu?.Name, gpu != null ? L.Bytes(gpu.VramBytes) + (gpu.NvidiaDriver != null ? " · " + L.T("hw.driver") + " " + gpu.NvidiaDriver : "") : null),
-            HwTile("ram", L.T("hw.ram"), sys != null ? L.Bytes(sys.RamBytes) : null, sys != null ? $"{sys.RamModules} × {L.T("hw.modules")}" + (sys.RamSpeedMhz > 0 ? $" · {sys.RamSpeedMhz} MT/s" : "") : null),
-            HwTile("windows", L.T("hw.windows"), sys?.OsCaption, sys != null ? $"{sys.OsDisplayVersion} · Build {sys.Build}.{sys.Ubr}" : null),
-        });
-    }
-
-    static UIElement HwTile(string icon, string label, string? value, string? sub)
-    {
-        var v = value != null ? (UIElement)new TextBlock { Text = value, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value } : new Spinner(14) { HorizontalAlignment = HorizontalAlignment.Left };
-        var text = U.Col(2, U.Txt(label, 11.5, Theme.Muted), v, sub != null ? U.Txt(sub, 11.5, Theme.Muted) : null);
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var tile = Fx.GlowTile(icon, 42, value != null);
-        tile.Margin = new Thickness(0, 0, 14, 0);
-        g.Children.Add(tile);
-        text.VerticalAlignment = VerticalAlignment.Center;
+        ring.Margin = new Thickness(0, 0, 14, 0);
+        g.Children.Add(ring);
         Grid.SetColumn(text, 1); g.Children.Add(text);
-        return Fx.Lift(U.Box(g, Fx.HeroBg(), pad: new Thickness(16)));
-    }
-
-    Border Quick(string id, string icon)
-    {
-        var g = new Grid();
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = Fx.GlowTile(icon, 40, false);
-        tile.Margin = new Thickness(0, 0, 12, 0);
-        g.Children.Add(tile);
-        var text = U.Col(1, U.Txt(L.T("nav." + id), 13.5, Theme.Text, FontWeights.SemiBold), U.Txt(L.T("quick." + id), 11.5, Theme.Muted));
-        text.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(text, 1); g.Children.Add(text);
-        var arrow = Icons.Get("chevronRight", 16);
-        arrow.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(arrow, 2); g.Children.Add(arrow);
-        var b = Fx.Lift(U.Box(g, pad: new Thickness(14)));
-        b.Cursor = Cursors.Hand;
-        TextElement.SetForeground(b, Theme.Dim);
-        b.MouseEnter += (_, _) => { b.BorderBrush = Theme.Line3; b.Background = Theme.Surface2; TextElement.SetForeground(b, Theme.White); };
-        b.MouseLeave += (_, _) => { b.BorderBrush = Theme.Line; b.Background = Theme.Surface; TextElement.SetForeground(b, Theme.Dim); };
-        b.MouseLeftButtonUp += (_, _) => _w.Go(id);
-        return b;
+        var head = U.Txt(L.T("home.score").ToUpperInvariant(), Theme.FsLabel, Theme.Muted, FontWeights.SemiBold);
+        return U.Box(U.Col(10, head, g), Theme.Surface, Theme.Line, 10, new Thickness(16, 14, 16, 12));
     }
 
     UIElement Recommended()
     {
-        var rec = (State.Catalog?.Tweaks ?? new()).Where(t => t.Recommended && !t.Locked && State.StatusOf(t) is TweakStatus.NotApplied or TweakStatus.Partial).Take(5).ToList();
+        var rec = (State.Catalog?.Tweaks ?? new()).Where(t => t.Recommended && !t.Locked && State.StatusOf(t) is TweakStatus.NotApplied or TweakStatus.Partial).ToList();
         Btn? all = null;
         if (rec.Count > 0)
         {
-            all = new Btn(L.T("home.applyAll"), "zap", BtnKind.Primary) { Busy = rec.Any(r => State.Busy.Contains(r.Id)) };
+            all = new Btn(L.T("home.applyAllN", ("n", rec.Count)), "zap", BtnKind.Primary) { Busy = rec.Any(r => State.Busy.Contains(r.Id)) };
             all.Click += async () =>
             {
                 var ok = await Overlay.Confirm(L.T("home.applyRecommendedTitle", ("n", rec.Count)), Overlay.Bullets(rec.Select(t => $"{L.Loc(t.Title)}: {L.Loc(t.Consequences)}")), L.T("tweak.apply"));
@@ -146,31 +126,89 @@ public sealed class HomePage : PageBase
             };
         }
         UIElement body;
-        if (State.Detecting && State.Statuses.Count == 0) body = new Spinner(20) { Margin = new Thickness(20) };
+        if (State.Detecting && State.Statuses.Count == 0) body = new Spinner(18) { Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Left };
         else if (rec.Count == 0) body = U.Empty("checkCircle", L.T("home.allSet"), L.T("home.allSetBody"));
-        else body = U.Col(4, rec.Select(t => (UIElement)U.ListRow(t.Category == "gpu" ? "gpu" : t.Category == "debloat" ? "debloat" : "windows", L.Loc(t.Title), L.Loc(t.Description),
-            new Btn(L.T("common.view"), null, BtnKind.Ghost, () => _w.Go(t.Category)))).ToArray());
-        return U.Card(L.T("home.recommended"), "star", body, all);
+        else
+        {
+            var list = new StackPanel();
+            foreach (var t in rec.Take(7))
+            {
+                if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = Theme.Line });
+                var cat = U.Txt(L.T("nav." + t.Category), Theme.FsSmall, Theme.Muted);
+                cat.Width = 110;
+                var name = U.Col(1, U.Txt(L.Loc(t.Title), Theme.FsBody, Theme.Text, FontWeights.Medium), U.Txt(L.Loc(t.Description), Theme.FsSmall, Theme.Muted));
+                var go = Icons.Get("chevronRight", 14, Theme.Muted);
+                var row = new Border { Padding = new Thickness(4, 8, 4, 8), Cursor = Cursors.Hand, Background = Theme.Transparent, Child = U.Split(name, cat, go) };
+                row.MouseEnter += (_, _) => row.Background = Theme.Surface2;
+                row.MouseLeave += (_, _) => row.Background = Theme.Transparent;
+                row.MouseLeftButtonUp += (_, _) => _w.Go(t.Category);
+                list.Children.Add(row);
+            }
+            if (rec.Count > 7) list.Children.Add(U.Txt(L.T("home.more", ("n", rec.Count - 7)), Theme.FsSmall, Theme.Muted));
+            body = list;
+        }
+        return U.Card(L.T("home.recommended"), null, body, all);
     }
 
-    UIElement RecentTweaks()
+    UIElement SystemCard()
     {
-        var h = HistoryStore.Recent().Take(5).ToList();
-        UIElement body = h.Count == 0 ? U.Empty("sliders", L.T("home.noTweaks")) : U.Col(2, h.Select(x =>
+        var sys = State.System;
+        if (sys == null) return U.Card(L.T("home.system"), null, new Spinner(16) { HorizontalAlignment = HorizontalAlignment.Left });
+        var gpu = sys.Nvidia ?? sys.Gpus.FirstOrDefault();
+        (string, UIElement) R(string k, string v) => (k, U.Txt(v, Theme.FsSmall, Theme.Text, wrap: true));
+        var kv = U.Kv(
+            R(L.T("hw.cpu"), $"{sys.CpuName}\n{L.T("hw.cores", ("c", sys.Cores), ("t", sys.Threads))}"),
+            R(L.T("hw.gpu"), gpu == null ? "-" : $"{gpu.Name}\n{L.Bytes(gpu.VramBytes)}" + (gpu.NvidiaDriver != null ? $" · {L.T("hw.driver")} {gpu.NvidiaDriver}" : "")),
+            R(L.T("hw.ram"), $"{L.Bytes(sys.RamBytes)} · {sys.RamModules} × {L.T("hw.modules")}" + (sys.RamSpeedMhz > 0 ? $" · {sys.RamSpeedMhz} MT/s" : "")),
+            R(L.T("bios.board"), $"{sys.BoardManufacturer} {sys.BoardProduct}".Trim()),
+            R("BIOS", sys.BiosVersion),
+            R(L.T("hw.windows"), $"{sys.OsCaption.Replace("Microsoft ", "")}\n{sys.OsDisplayVersion} · Build {sys.Build}.{sys.Ubr}"));
+        kv.ColumnDefinitions[0].Width = new GridLength(118);
+        return U.Card(L.T("home.system"), null, kv);
+    }
+
+    UIElement Presets()
+    {
+        var cat = State.Catalog;
+        if (cat == null) return U.Card(L.T("home.presets"), null, new Spinner(16));
+        var byId = cat.Tweaks.ToDictionary(t => t.Id);
+        var list = new StackPanel();
+        foreach (var p in cat.Presets.Take(6))
         {
-            var name = L.Loc(State.Catalog?.Tweaks.FirstOrDefault(t => t.Id == x.Id)?.Title);
-            return (UIElement)U.ListRow(x.Action == "apply" ? "check" : "undo", string.IsNullOrEmpty(name) ? x.Id : name,
-                L.T(x.Action == "apply" ? "home.applied" : "home.reverted") + " · " + L.FromMs(x.Ts));
-        }).ToArray());
-        return U.Card(L.T("home.recentTweaks"), "clock", body);
+            var ids = p.TweakIds.Where(id => byId.TryGetValue(id, out var t) && !t.Locked).ToList();
+            var applied = ids.Count(id => State.Statuses.TryGetValue(id, out var st) && st == TweakStatus.Applied);
+            var locked = !State.Can(p.Tier);
+            UIElement right = locked ? U.LockBadge(p.Tier) : U.Txt($"{applied}/{ids.Count}", Theme.FsSmall, applied == ids.Count && ids.Count > 0 ? Theme.Text : Theme.Muted);
+            var name = U.Row(8, Icons.Get(Fx.PresetIcon(p.Id), 14, Theme.Text2), U.Txt(L.Loc(p.Title), Theme.FsBody, Theme.Text));
+            var row = new Border { Padding = new Thickness(4, 8, 4, 8), Cursor = Cursors.Hand, Background = Theme.Transparent, Child = U.Split(name, right) };
+            row.MouseEnter += (_, _) => row.Background = Theme.Surface2;
+            row.MouseLeave += (_, _) => row.Background = Theme.Transparent;
+            row.MouseLeftButtonUp += (_, _) => _w.Go(p.Category);
+            if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = Theme.Line });
+            list.Children.Add(row);
+        }
+        return U.Card(L.T("home.presets"), null, list);
     }
 
     UIElement RecentOps()
     {
         var logs = Log.ReadAll().Take(6).ToList();
-        UIElement body = logs.Count == 0 ? U.Empty("logs", L.T("logs.empty")) : U.Col(2, logs.Select(e =>
-            (UIElement)U.ListRow(LogIcon(e.Level), State.LogText(e), L.DateTime(e.Time), iconFg: LogBrush(e.Level))).ToArray());
-        return U.Card(L.T("home.recentOps"), "logs", body, new Btn(L.T("common.viewAll"), null, BtnKind.Ghost, () => _w.Go("logs")));
+        UIElement body = logs.Count == 0 ? U.Empty("logs", L.T("logs.empty")) : U.Col(0, logs.Select(e =>
+        {
+            var g = U.Split(U.Row(8, Icons.Get(LogIcon(e.Level), 13, LogBrush(e.Level)), U.Txt(State.LogText(e), Theme.FsSmall, Theme.Text2)), U.Txt(Ago(e.Ts), 11, Theme.Dim));
+            g.Margin = new Thickness(0, 6, 0, 6);
+            return (UIElement)g;
+        }).ToArray());
+        return U.Card(L.T("home.recentOps"), null, body, new Btn(L.T("common.viewAll"), null, BtnKind.Ghost, () => _w.Go("logs")));
+    }
+
+    static string Ago(long ms)
+    {
+        var d = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(ms);
+        if (d.TotalMinutes < 1) return L.T("ago.now");
+        if (d.TotalHours < 1) return L.T("ago.min", ("n", (int)d.TotalMinutes));
+        if (d.TotalDays < 1) return L.T("ago.h", ("n", (int)d.TotalHours));
+        return L.FromMs(ms);
     }
 
     public static string LogIcon(LogLevel l) => l switch { LogLevel.Success => "check", LogLevel.Error => "error", LogLevel.Warning => "warning", _ => "info" };
@@ -178,38 +216,18 @@ public sealed class HomePage : PageBase
 
     public static UIElement NewsItem(string? chip, string date, string? title, string body)
     {
-        var top = U.Row(8, chip != null ? U.Chip(chip) : null, U.Muted(date, 11.5, false));
-        return U.Col(6, top, title != null ? U.Txt(title, 13.5, Theme.Text, FontWeights.SemiBold, wrap: true) : null, U.Txt(body, 12.5, Theme.Text2, wrap: true));
+        var top = U.Row(8, chip != null ? U.Chip(chip) : null, U.Txt(date, 11, Theme.Muted));
+        return U.Col(5, top, title != null ? U.Txt(title, Theme.FsBody, Theme.Text, FontWeights.Medium, wrap: true) : null, U.Txt(body, Theme.FsSmall, Theme.Muted, wrap: true));
     }
 
-    static UIElement Announcements()
+    static UIElement News()
     {
-        var items = Api.Content?.Announcements.Take(3).ToList() ?? new();
-        UIElement body = items.Count == 0 ? U.Empty("megaphone", L.T("home.noAnnouncements")) : U.Col(16, items.Select(a => NewsItem(L.T("news." + a.Kind), L.Date(a.Date), L.Loc(a.Title), L.Loc(a.Body))).ToArray());
-        return U.Card(L.T("home.announcements"), "megaphone", body);
-    }
-
-    static UIElement Updates()
-    {
-        var items = Api.Content?.Changelog.Take(3).ToList() ?? new();
-        UIElement body = items.Count == 0 ? U.Empty("rocket", L.T("home.noUpdates")) : U.Col(16, items.Select(c => NewsItem("v" + c.Version, L.Date(c.Date), null, L.Loc(c.Notes))).ToArray());
-        return U.Card(L.T("home.updates"), "rocket", body);
-    }
-
-    UIElement TierCards()
-    {
-        var s = State.Session!;
-        var cards = Enum.GetValues<Tier>().Select(tier =>
-        {
-            var unlocked = State.Can(tier);
-            var top = U.Split(Roles.Tile(tier, 34, unlocked),
-                unlocked ? U.Chip(L.T("home.unlocked"), "check", Theme.Text) : U.LockBadge(tier));
-            var col = U.Col(8, top, U.Txt(L.Tier(tier), 14, unlocked ? Theme.Text : Theme.Text2, FontWeights.SemiBold), U.Txt(L.T("home.featuresOf." + Tiers.Key(tier)), 12, Theme.Muted, wrap: true),
-                U.Txt(L.T("home.tweakCount", ("n", State.Catalog?.Tweaks.Count(x => x.Tier == tier) ?? 0)), 11.5, Theme.Dim));
-            var b = U.Box(col, unlocked ? Theme.Surface2 : Theme.Bg2, s.Tier == tier ? Roles.Brush(tier, 0x80) : Theme.Line, 12, new Thickness(14));
-            if (!unlocked) b.Opacity = 0.75;
-            return (UIElement)b;
-        });
-        return U.Card(L.T("home.exclusive"), "crown", U.Cols(2, cards, 10));
+        var items = new List<UIElement>();
+        foreach (var a in Api.Content?.Announcements.Take(2) ?? Enumerable.Empty<Announcement>())
+            items.Add(NewsItem(L.T("news." + a.Kind), L.Date(a.Date), L.Loc(a.Title), L.Loc(a.Body)));
+        foreach (var c in Api.Content?.Changelog.Take(2) ?? Enumerable.Empty<ChangelogEntry>())
+            items.Add(NewsItem("v" + c.Version, L.Date(c.Date), null, L.Loc(c.Notes)));
+        UIElement body = items.Count == 0 ? U.Empty("megaphone", L.T("home.noAnnouncements")) : U.Col(14, items.ToArray());
+        return U.Card(L.T("home.news"), null, body);
     }
 }

@@ -2,14 +2,20 @@ using Migu.App.Ui;
 
 namespace Migu.App.Pages;
 
-public sealed class WindowsPage : PageBase
+/// <summary>A page that is one tweak category: Windows, Network, App Tuner.</summary>
+public sealed class CategoryPage : PageBase
 {
+    readonly string _id;
+
+    public CategoryPage(string id) { _id = id; }
+
     public override void Build()
     {
-        var list = new TweakList("windows");
+        var list = new TweakList(_id);
         var refresh = new Btn(L.T("common.refresh"), "refresh", BtnKind.Ghost) { Busy = State.Detecting };
         refresh.Click += async () => { refresh.Busy = true; await State.RefreshStatuses(); refresh.Busy = false; };
-        Add(U.PageHeader("windows", L.T("nav.windows"), L.T("windows.subtitle"), new SearchBox(null, q => list.Search = q), refresh));
+        Pin(U.PageHeader(_id, L.T("nav." + _id), L.T(_id + ".subtitle"), refresh));
+        Pin(list.Toolbar);
         Add(list);
         On(() => State.Changed += list.Update, () => State.Changed -= list.Update);
     }

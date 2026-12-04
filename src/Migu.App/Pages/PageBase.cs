@@ -18,6 +18,16 @@ public abstract class PageBase : StackPanel
         Children.Add(e);
     }
 
+    /// <summary>Header content that stays above the scrolling page (title, tabs, filters).</summary>
+    public StackPanel Pinned { get; } = new();
+
+    protected void Pin(UIElement? e)
+    {
+        if (e == null) return;
+        if (Pinned.Children.Count > 0 && e is FrameworkElement fe && fe.Margin.Top == 0) fe.Margin = new Thickness(fe.Margin.Left, 14, fe.Margin.Right, fe.Margin.Bottom);
+        Pinned.Children.Add(e);
+    }
+
     public abstract void Build();
 
     public virtual void Leave() { foreach (var u in _unsubscribe) u(); _unsubscribe.Clear(); }
