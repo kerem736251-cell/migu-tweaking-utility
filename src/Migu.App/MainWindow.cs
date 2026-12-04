@@ -98,6 +98,9 @@ public sealed class MainWindow : Window
         if (auth == null) return; // closing: update installer or admin restart
         State.Auth = auth;
         Render();
+        // --page=<id> opens a page directly (used for screenshots and support).
+        var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?[7..];
+        if (State.Session != null && page is "home" or "windows" or "debloat" or "gpu" or "cleanup" or "logs" or "settings") Go(page!);
         if (State.Session != null) _ = State.RefreshStatuses();
         _authTimer.Start();
         _updateTimer.Start();

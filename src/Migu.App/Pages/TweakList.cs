@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Migu.App.Ui;
 using Migu.Core;
 
@@ -27,6 +28,8 @@ public sealed class TweakList : ContentControl
         var col = new StackPanel();
         void Add(UIElement e) { if (col.Children.Count > 0 && e is FrameworkElement fe) fe.Margin = new Thickness(0, 16, 0, 0); col.Children.Add(e); }
 
+        var all = cat.Tweaks.Where(t => t.Category == _category).ToList();
+        if (_q.Length == 0 && all.Count > 0) Add(Stats(all, cat.Groups.Count(g => g.Category == _category && all.Any(t => t.Group == g.Id))));
         var presets = cat.Presets.Where(p => p.Category == _category).ToList();
         if (presets.Count > 0 && _q.Length == 0) Add(Presets(presets));
         var any = false;
@@ -39,6 +42,58 @@ public sealed class TweakList : ContentControl
         }
         if (!any) Add(U.Empty("search", L.T("common.noResults")));
         return col;
+    }
+
+    static bool TooOld(Tweak t) => t.MinBuild.HasValue && State.System != null && State.System.Build < t.MinBuild;
+
+    /// <summary>Header strip: progress ring, counts and "apply all recommended".</summary>
+    UIElement Stats(List<Tweak> all, int groups)
+    {
+        var usable = all.Where(t => !t.Locked && State.StatusOf(t) != TweakStatus.Unavailable && !TooOld(t)).ToList();
+        var applied = usable.Count(t => State.StatusOf(t) == TweakStatus.Applied);
+        var rec = usable.Where(t => t.Recommended).ToList();
+        var recApplied = rec.Count(t => State.StatusOf(t) == TweakStatus.Applied);
+        var pending = rec.Where(t => State.StatusOf(t) is TweakStatus.NotApplied or TweakStatus.Partial).ToList();
+        var locked = all.Count(t => t.Locked);
+        var pct = usable.Count == 0 ? 0 : (double)applied / usable.Count;
+
+        var ring = Fx.ScoreRing("cat." + _category, pct, 74, $"{Math.Round(pct * 100)}%");
+        var head = U.Col(4, U.Txt(L.T("stats.active", ("a", applied), ("n", usable.Count)), 20, Theme.Text, FontWeights.SemiBold, font: Theme.Display),
+            U.Txt(L.T("stats.sub", ("n", all.Count), ("g", groups)), 12.5, Theme.Muted));
+        head.VerticalAlignment = VerticalAlignment.Center;
+        var left = U.Row(18, ring, head);
+
+        UIElement Num(string label, string value, string icon)
+        {
+            var c = U.Col(3, U.Row(6, Icons.Get(icon, 12, Theme.Muted), U.Txt(label.ToUpperInvariant(), 10.5, Theme.Muted, FontWeights.SemiBold)),
+                U.Txt(value, 17, Theme.Text, FontWeights.SemiBold, font: Theme.Display));
+            c.VerticalAlignment = VerticalAlignment.Center;
+            return c;
+        }
+        UIElement Div() => new Border { Width = 1, Height = 34, Background = Theme.Line2, VerticalAlignment = VerticalAlignment.Center };
+
+        UIElement action;
+        if (pending.Count > 0)
+        {
+            var b = new Btn(L.T("stats.applyRecommended", ("n", pending.Count)), "zap", BtnKind.Primary) { Busy = pending.Any(p => State.Busy.Contains(p.Id)) };
+            b.Effect = Fx.Glow(16, 0.35);
+            b.Click += async () =>
+            {
+                var body = Overlay.Bullets(pending.Select(t => $"{L.Loc(t.Title)}: {L.Loc(t.Consequences)}"));
+                var note = U.Txt(L.T("tweak.backupNote"), 12, Theme.Muted, wrap: true);
+                note.Margin = new Thickness(0, 12, 0, 0);
+                body.Children.Add(note);
+                if (await Overlay.Confirm(L.T("stats.applyRecommendedTitle", ("n", pending.Count)), body, L.T("tweak.apply")))
+                    await State.RunTweaks(true, pending.Select(t => t.Id).ToList());
+            };
+            action = b;
+        }
+        else action = U.Chip(L.T(rec.Count > 0 ? "stats.allRecommended" : "stats.noRecommended"), "checkCircle", Theme.White);
+
+        var right = U.Row(22, Num(L.T("stats.recommended"), $"{recApplied}/{rec.Count}", "star"), Div(), Num(L.T("stats.groups"), groups.ToString(), "layers"), Div(),
+            Num(L.T("stats.locked"), locked.ToString(), "lock"), action);
+        right.VerticalAlignment = VerticalAlignment.Center;
+        return U.Box(U.Split(left, right), Fx.HeroBg(), new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), 16, new Thickness(22, 18, 22, 18));
     }
 
     UIElement GroupCard(TweakGroup g, List<Tweak> tweaks)
@@ -54,29 +109,56 @@ public sealed class TweakList : ContentControl
                     await State.RunTweaks(true, pending.Select(t => t.Id).ToList());
             };
         }
+        var usable = tweaks.Where(t => !t.Locked && State.StatusOf(t) != TweakStatus.Unavailable).ToList();
+        var applied = usable.Count(t => State.StatusOf(t) == TweakStatus.Applied);
+        var lit = usable.Count > 0 && applied == usable.Count;
+
+        var title = U.Col(3, U.Txt(L.Loc(g.Title), 15, Theme.Text, FontWeights.SemiBold),
+            g.Description != null ? U.Txt(L.Loc(g.Description), 12.5, Theme.Muted, wrap: true) : null);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var headL = new Grid();
+        headL.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headL.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var tile = Fx.GlowTile(Fx.GroupIcon(g.Id), 40, applied > 0);
+        tile.Margin = new Thickness(0, 0, 14, 0);
+        tile.VerticalAlignment = VerticalAlignment.Top;
+        headL.Children.Add(tile);
+        Grid.SetColumn(title, 1); headL.Children.Add(title);
+
+        var bar = new Progress(usable.Count == 0 ? 0 : (double)applied / usable.Count, height: 4) { Width = 84, VerticalAlignment = VerticalAlignment.Center };
+        if (applied > 0) bar.Effect = Fx.Glow(8, 0.5);
+        var meter = U.Row(8, bar, U.Txt($"{applied}/{usable.Count}", 12, lit ? Theme.White : Theme.Muted, FontWeights.SemiBold));
+        meter.VerticalAlignment = VerticalAlignment.Center;
+        var head = U.Split(headL, meter, all);
+        head.Margin = new Thickness(0, 0, 0, 12);
+
         var rows = new StackPanel();
-        if (g.Description != null) rows.Children.Add(new TextBlock { Text = L.Loc(g.Description), Foreground = Theme.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 10) });
-        for (var i = 0; i < tweaks.Count; i++)
+        rows.Children.Add(head);
+        var impacts = Fx.Impacts(g.Id);
+        foreach (var t in tweaks)
         {
-            if (i > 0) rows.Children.Add(new Border { Height = 1, Background = Theme.Line });
-            rows.Children.Add(Row(tweaks[i]));
+            rows.Children.Add(new Border { Height = 1, Background = Theme.Line });
+            rows.Children.Add(Row(t, impacts));
         }
-        return U.Card(L.Loc(g.Title), null, rows, all);
+        var card = U.Box(rows, Theme.Surface, lit ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) : Theme.Line, 16, new Thickness(20, 18, 20, 6));
+        return Fx.Lift(card);
     }
 
-    UIElement Row(Tweak t)
+    UIElement Row(Tweak t, string[] impacts)
     {
         var status = State.StatusOf(t);
         var busy = State.Busy.Contains(t.Id);
-        var tooOld = t.MinBuild.HasValue && State.System != null && State.System.Build < t.MinBuild;
+        var tooOld = TooOld(t);
         var open = _open.Contains(t.Id);
 
         var title = U.Row(7, U.Txt(L.Loc(t.Title), 13.5, t.Locked ? Theme.Text2 : Theme.Text, FontWeights.SemiBold),
-            t.Recommended ? U.Chip(L.T("tweak.recommended"), "star") : null,
+            t.Recommended && !t.Locked ? Fx.RecommendedChip() : t.Recommended ? U.Chip(L.T("tweak.recommended"), "star") : null,
             t.Experimental ? U.Chip(L.T("tweak.experimental"), null, Theme.Warn) : null,
             t.Risk != "low" ? U.Chip(L.T("risk." + t.Risk), "shield", t.Risk == "high" ? Theme.Err : Theme.Warn) : null,
             t.RequiresRestart != "none" ? U.Chip(L.T("restartShort." + t.RequiresRestart), "restart") : null);
-        var text = U.Col(3, title, U.Txt(L.Loc(t.Description), 12.5, Theme.Muted, wrap: true));
+        var tags = impacts.Length > 0 ? U.Row(6, impacts.Select(k => (UIElement?)Fx.ImpactChip(k)).ToArray()) : null;
+        if (tags != null) tags.Margin = new Thickness(0, 5, 0, 0);
+        var text = U.Col(3, title, U.Txt(L.Loc(t.Description), 12.5, Theme.Muted, wrap: true), tags);
         text.Margin = new Thickness(0, 0, 16, 0);
 
         var side = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -107,7 +189,19 @@ public sealed class TweakList : ContentControl
         text.Cursor = Cursors.Hand;
         text.MouseLeftButtonUp += (_, _) => { if (!_open.Remove(t.Id)) _open.Add(t.Id); Update(); };
         if (t.Locked) g.Opacity = 0.7;
-        if (!open) return g;
+        UIElement row = g;
+        if (t.Recommended && !t.Locked && status != TweakStatus.Applied)
+        {
+            // A white edge and a faint wash from the left mark recommended tweaks that are still open.
+            var edge = new Border { Width = 2, CornerRadius = new CornerRadius(1), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 12), Effect = Fx.Glow(8, 0.8) };
+            row = new Grid
+            {
+                Margin = new Thickness(-20, 0, -20, 0),
+                Background = new LinearGradientBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0),
+                Children = { edge, new Border { Padding = new Thickness(20, 0, 20, 0), Child = g } },
+            };
+        }
+        if (!open) return row;
 
         var details = new Layout(2, 20)
             .Put(U.Col(4, U.Txt(L.T("tweak.whatItDoes"), 11.5, Theme.Muted, FontWeights.SemiBold), U.Txt(L.Loc(t.Description), 12.5, Theme.Text2, wrap: true)), 0, 0)
@@ -118,7 +212,7 @@ public sealed class TweakList : ContentControl
         meta.Margin = new Thickness(0, 12, 0, 0);
         var box = new Border { Background = Theme.Bg2, BorderBrush = Theme.Line, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusSm, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 12), Child = U.Col(0, details, meta) };
         U.FadeIn(box, 4);
-        return U.Col(0, g, box);
+        return U.Col(0, row, box);
     }
 
     static async void Toggle(Tweak t, bool next)
@@ -158,14 +252,14 @@ public sealed class TweakList : ContentControl
                 b.Click += () => RunPreset(p, byId);
                 action = b;
             }
-            var top = U.Split(U.IconTile("sliders", 34, 16), p.Tier == Tier.Member ? null : locked ? U.LockBadge(p.Tier) : U.TierBadge(p.Tier, true));
-            var foot = U.Split(U.Txt(L.T("preset.progress", ("a", applied), ("n", ids.Count > 0 ? ids.Count : p.TweakIds.Count)), 12, Theme.Muted), action);
-            var col = U.Col(10, top, U.Txt(L.Loc(p.Title), 14, Theme.Text, FontWeights.SemiBold), new TextBlock { Text = L.Loc(p.Description), FontSize = 12.5, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Height = 52 }, foot);
-            var box = U.Box(col, pad: new Thickness(16));
+            var top = U.Split(Fx.GlowTile(Fx.PresetIcon(p.Id), 36, done), p.Tier == Tier.Member ? null : locked ? U.LockBadge(p.Tier) : U.TierBadge(p.Tier, true));
+            var foot = U.Col(10, U.Txt(L.T("preset.progress", ("a", applied), ("n", ids.Count > 0 ? ids.Count : p.TweakIds.Count)), 12, Theme.Muted), action);
+            var col = U.Col(10, top, U.Txt(L.Loc(p.Title), 14, Theme.Text, FontWeights.SemiBold), new TextBlock { Text = L.Loc(p.Description), FontSize = 12.5, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Height = 68 }, foot);
+            var box = Fx.Lift(U.Box(col, done ? Fx.HeroBg() : Theme.Surface, pad: new Thickness(16)));
             if (locked) box.Opacity = 0.7;
             return (UIElement)box;
         });
-        return U.Cols(Math.Min(4, presets.Count), cards, 14);
+        return U.Cols(Math.Min(5, presets.Count), cards, 14);
     }
 
     static async void RunPreset(Preset p, Dictionary<string, Tweak> byId)

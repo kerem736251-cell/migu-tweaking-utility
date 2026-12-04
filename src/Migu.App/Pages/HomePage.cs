@@ -10,7 +10,7 @@ namespace Migu.App.Pages;
 public sealed class HomePage : PageBase
 {
     readonly MainWindow _w;
-    Region? _hw, _rec, _recent, _ops, _tiers;
+    Region? _hw, _rec, _recent, _ops, _tiers, _score;
 
     public HomePage(MainWindow w) { _w = w; }
 
@@ -24,9 +24,13 @@ public sealed class HomePage : PageBase
         var avatar = MainWindow.Avatar(s.User, 60, s.Tier);
         var meta = U.Row(10, U.TierBadge(s.Tier), U.Chip(L.T("auth.verifiedDiscord"), "verified", Theme.Text), U.Muted("@" + s.User.Username, 12, false));
         var left = U.Row(18, avatar, U.Col(4, U.Txt(greet.ToUpperInvariant(), 11, Theme.Muted, FontWeights.SemiBold), U.Txt(L.T("home.welcome", ("name", s.User.Display)), 26, Theme.Text, FontWeights.SemiBold, font: Theme.Display), meta));
-        var stats = U.Row(28, Stat(L.T("home.appVersion"), "v" + AppConfig.Version), Stat(L.T("home.library"), State.Catalog?.Version ?? "-"));
-        var hero = U.Box(U.Split(left, stats), pad: new Thickness(26, 24, 26, 24));
-        hero.Background = new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Color.FromRgb(0x16, 0x16, 0x16), System.Windows.Media.Color.FromRgb(0x0C, 0x0C, 0x0C), 0);
+        var stats = U.Col(12, Stat(L.T("home.appVersion"), "v" + AppConfig.Version), Stat(L.T("home.library"), State.Catalog?.Version ?? "-"));
+        stats.VerticalAlignment = VerticalAlignment.Center;
+        _score = new Region(Score);
+        var divider = new Border { Width = 1, Background = Theme.Line2, Margin = new Thickness(4, 6, 4, 6) };
+        var hero = U.Box(U.Split(left, _score, divider, stats), pad: new Thickness(26, 22, 26, 22));
+        hero.Background = Fx.HeroBg();
+        hero.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
         Add(hero);
 
         _hw = new Region(Hardware);
@@ -35,7 +39,7 @@ public sealed class HomePage : PageBase
         // Quick actions
         var quick = new[] { ("bios", "bios"), ("gpu", "gpu"), ("debloat", "debloat"), ("windows", "windows"), ("cleanup", "cleanup") }
             .Select(q => (UIElement)Quick(q.Item1, q.Item2));
-        Add(U.Cols(5, quick));
+        Add(new Border { Child = U.Cols(5, quick) });
 
         _rec = new Region(Recommended);
         _recent = new Region(RecentTweaks);
@@ -49,7 +53,7 @@ public sealed class HomePage : PageBase
             .Put(Announcements(), 1, 2)
             .Put(Updates(), 2, 0)
             .Put(_tiers, 2, 1, 2);
-        Add(layout);
+        Add(new Border { Child = layout });
 
         On(() => State.Changed += Refresh, () => State.Changed -= Refresh);
         On(() => State.SystemChanged += _hw.Update, () => State.SystemChanged -= _hw.Update);
@@ -57,7 +61,22 @@ public sealed class HomePage : PageBase
         On(() => Log.Added += onLog, () => Log.Added -= onLog);
     }
 
-    void Refresh() { _rec?.Update(); _recent?.Update(); _tiers?.Update(); }
+    void Refresh() { _rec?.Update(); _recent?.Update(); _tiers?.Update(); _score?.Update(); }
+
+    /// <summary>Optimization score: share of the recommended tweaks (that this PC and role can use) that are applied.</summary>
+    UIElement Score()
+    {
+        var rec = (State.Catalog?.Tweaks ?? new()).Where(t => t.Recommended && !t.Locked && State.StatusOf(t) is not (TweakStatus.Unavailable or TweakStatus.Unknown)).ToList();
+        var applied = rec.Count(t => State.StatusOf(t) == TweakStatus.Applied);
+        var v = rec.Count == 0 ? 0 : (double)applied / rec.Count;
+        var pct = (int)Math.Round(v * 100);
+        var ring = Fx.ScoreRing("home.score", v, 86, State.Statuses.Count == 0 ? "–" : pct.ToString(), L.T("home.scoreOf"));
+        var level = L.T(pct >= 80 ? "home.scoreHigh" : pct >= 40 ? "home.scoreMid" : "home.scoreLow");
+        var text = U.Col(4, U.Txt(L.T("home.score").ToUpperInvariant(), 10.5, Theme.Muted, FontWeights.SemiBold), U.Txt(level, 17, Theme.White, FontWeights.SemiBold, font: Theme.Display),
+            U.Txt(L.T("home.scoreSub", ("a", applied), ("n", rec.Count)), 12, Theme.Muted));
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return U.Row(16, ring, text);
+    }
 
     static UIElement Stat(string label, string value) => U.Col(2, U.Txt(label, 11.5, Theme.Muted), U.Txt(value, 15, Theme.Text, FontWeights.SemiBold));
 
@@ -81,11 +100,12 @@ public sealed class HomePage : PageBase
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var tile = U.IconTile(icon, 38, 18);
-        tile.Margin = new Thickness(0, 0, 12, 0);
+        var tile = Fx.GlowTile(icon, 42, value != null);
+        tile.Margin = new Thickness(0, 0, 14, 0);
         g.Children.Add(tile);
+        text.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(text, 1); g.Children.Add(text);
-        return U.Box(g, pad: new Thickness(14));
+        return Fx.Lift(U.Box(g, Fx.HeroBg(), pad: new Thickness(16)));
     }
 
     Border Quick(string id, string icon)
@@ -94,7 +114,7 @@ public sealed class HomePage : PageBase
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = U.IconTile(icon, 40, 20);
+        var tile = Fx.GlowTile(icon, 40, false);
         tile.Margin = new Thickness(0, 0, 12, 0);
         g.Children.Add(tile);
         var text = U.Col(1, U.Txt(L.T("nav." + id), 13.5, Theme.Text, FontWeights.SemiBold), U.Txt(L.T("quick." + id), 11.5, Theme.Muted));
@@ -103,7 +123,7 @@ public sealed class HomePage : PageBase
         var arrow = Icons.Get("chevronRight", 16);
         arrow.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(arrow, 2); g.Children.Add(arrow);
-        var b = U.Box(g, pad: new Thickness(14));
+        var b = Fx.Lift(U.Box(g, pad: new Thickness(14)));
         b.Cursor = Cursors.Hand;
         TextElement.SetForeground(b, Theme.Dim);
         b.MouseEnter += (_, _) => { b.BorderBrush = Theme.Line3; b.Background = Theme.Surface2; TextElement.SetForeground(b, Theme.White); };

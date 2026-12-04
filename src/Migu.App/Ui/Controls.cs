@@ -416,6 +416,7 @@ public sealed class Toggle : Border
         Background = _on ? Theme.White : Theme.Surface3;
         BorderBrush = _on ? Theme.White : Theme.Line3;
         _knob.Background = _on ? Theme.Black : Theme.Muted;
+        Effect = _on && IsEnabled ? Fx.Glow(12, 0.45) : null;
         var x = _on ? 17.0 : 0.0;
         if (animate && Theme.Animations) _move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase() });
         else { _move.BeginAnimation(TranslateTransform.XProperty, null); _move.X = x; }

@@ -26,7 +26,7 @@ export interface Env {
   SIGNING_KEY: string;
 }
 
-const CATALOG_VERSION = '2026.12.03-1';
+const CATALOG_VERSION = '2026.12.04-1';
 const FEATURES: FeatureGates = { bios: 'vip', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
 const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
 const SESSION_TTL = 30 * 86400;
