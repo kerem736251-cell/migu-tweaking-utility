@@ -12,13 +12,57 @@ public sealed record CleanupResult(string Id, long FreedBytes, int Deleted, int 
 /// </summary>
 public static class Cleanup
 {
-    public static readonly string[] CategoryIds = { "userTemp", "winTemp", "wuCache", "doCache", "dxShader", "nvShader", "amdShader", "thumbCache", "crashDumps", "winLogs", "browserCache", "recycleBin" };
+    public static readonly string[] CategoryIds = { "userTemp", "winTemp", "wuCache", "doCache", "dxShader", "nvShader", "amdShader", "thumbCache", "crashDumps", "winLogs", "browserCache", "recycleBin",
+        "prefetch", "kernelDumps", "memoryDump", "gameLogs", "launcherCache", "appCache", "steamShader", "oldDrivers" };
 
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static string Win => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
     static string ProgramData => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
-    sealed record Cat(string Id, bool Admin, Func<IEnumerable<string>> Roots, Func<string, bool>? Filter = null, TimeSpan? MinAge = null);
+    sealed record Cat(string Id, bool Admin, Func<IEnumerable<string>> Roots, Func<string, bool>? Filter = null, TimeSpan? MinAge = null, int MaxDepth = 24);
+
+    static string Roaming => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    static string? SteamPath()
+    {
+        try { return (Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\'); }
+        catch { return null; }
+    }
+
+    /// <summary>Logs and crash reports of games and launchers, including every Unreal Engine game's Saved\Logs and Saved\Crashes.</summary>
+    static IEnumerable<string> GameLogRoots()
+    {
+        foreach (var d in SafeDirs(Local))
+        {
+            yield return Path.Combine(Local, d, "Saved", "Logs");
+            yield return Path.Combine(Local, d, "Saved", "Crashes");
+        }
+        yield return Path.Combine(Local, "CrashReportClient");
+        yield return Path.Combine(Local, "Riot Games", "Riot Client", "Logs");
+        yield return Path.Combine(Local, "Battle.net", "Logs");
+        yield return Path.Combine(ProgramData, "Battle.net", "Setup", "Logs");
+        if (SteamPath() is { } st) { yield return Path.Combine(st, "logs"); yield return Path.Combine(st, "dumps"); }
+    }
+
+    static IEnumerable<string> LauncherCacheRoots()
+    {
+        yield return Path.Combine(Local, "Steam", "htmlcache");
+        if (SteamPath() is { } st) yield return Path.Combine(st, "appcache", "httpcache");
+        var epic = Path.Combine(Local, "EpicGamesLauncher", "Saved");
+        foreach (var d in SafeDirs(epic).Where(d => d.StartsWith("webcache", StringComparison.OrdinalIgnoreCase))) yield return Path.Combine(epic, d);
+        yield return Path.Combine(Local, "Battle.net", "Cache");
+        yield return Path.Combine(Local, "Battle.net", "BrowserCache");
+        yield return Path.Combine(Local, "Riot Games", "Riot Client", "Data", "Cache");
+    }
+
+    static IEnumerable<string> AppCacheRoots()
+    {
+        foreach (var app in new[] { "discord", "discordptb", "discordcanary" })
+            foreach (var c in new[] { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache" })
+                yield return Path.Combine(Roaming, app, c);
+        yield return Path.Combine(Local, "Spotify", "Data");
+        yield return Path.Combine(Roaming, "Spotify", "Browser", "Cache");
+    }
 
     static IEnumerable<string> SafeDirs(string p) { try { return Directory.GetDirectories(p).Select(Path.GetFileName)!; } catch { return Array.Empty<string>(); } }
 
@@ -62,13 +106,20 @@ public static class Cleanup
             Path.Combine(ProgramData, "Microsoft", "Windows", "WER", "ReportArchive"), Path.Combine(ProgramData, "Microsoft", "Windows", "WER", "ReportQueue"),
         }, n => Regex.IsMatch(n, @"\.(log|cab|etl|wer|dmp|txt|hdmp|mdmp|xml|csv)$", RegexOptions.IgnoreCase)),
         new("browserCache", false, BrowserCacheRoots),
+        new("prefetch", true, () => new[] { Path.Combine(Win, "Prefetch") }, n => n.EndsWith(".pf", StringComparison.OrdinalIgnoreCase)),
+        new("kernelDumps", true, () => new[] { Path.Combine(Win, "Minidump"), Path.Combine(Win, "LiveKernelReports") }),
+        new("memoryDump", true, () => new[] { Win }, n => n.Equals("MEMORY.DMP", StringComparison.OrdinalIgnoreCase), MaxDepth: 0),
+        new("gameLogs", false, GameLogRoots, null, TimeSpan.FromHours(1)),
+        new("launcherCache", false, LauncherCacheRoots),
+        new("appCache", false, AppCacheRoots),
+        new("steamShader", false, () => SteamPath() is { } st ? new[] { Path.Combine(st, "steamapps", "shadercache") } : Array.Empty<string>()),
     };
 
     static readonly Dictionary<string, (List<CleanupFile> Files, List<string> Roots)> LastScan = new();
 
     static void Walk(string root, Cat cat, List<CleanupFile> outList, ref bool partial, int depth = 0)
     {
-        if (depth > 24) return;
+        if (depth > cat.MaxDepth) return;
         IEnumerable<FileSystemInfo> entries;
         try { entries = new DirectoryInfo(root).EnumerateFileSystemInfos().ToList(); } catch { partial = true; return; }
         var now = DateTime.UtcNow;
@@ -76,7 +127,7 @@ public static class Cleanup
         {
             // Never follow symlinks or junctions.
             if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-            if (e is DirectoryInfo d) Walk(d.FullName, cat, outList, ref partial, depth + 1);
+            if (e is DirectoryInfo d) { if (depth < cat.MaxDepth) Walk(d.FullName, cat, outList, ref partial, depth + 1); }
             else if (e is FileInfo f)
             {
                 if (cat.Filter != null && !cat.Filter(f.Name)) continue;
@@ -107,6 +158,46 @@ public static class Cleanup
         return new CleanupScan("doCache", true, false, new() { "Delivery Optimization" }, bytes, 0, new());
     }
 
+    /// <summary>
+    /// Superseded driver packages in the DriverStore: for each driver (same INF name and provider) every version except
+    /// the newest. Deletion uses pnputil without /force, so Windows refuses to remove any package a device still uses.
+    /// </summary>
+    static async Task<CleanupScan> ScanOldDrivers()
+    {
+        var r = await PowerShell.RunJson("""
+            $all = Get-WindowsDriver -Online -ErrorAction Stop
+            $res = @()
+            $all | Group-Object { [IO.Path]::GetFileName($_.OriginalFileName) + '|' + $_.ProviderName } | Where-Object Count -gt 1 | ForEach-Object {
+              $sorted = $_.Group | Sort-Object { try { [version]$_.Version } catch { [version]'0.0' } }, Date -Descending
+              $sorted | Select-Object -Skip 1 | ForEach-Object {
+                $dir = Split-Path $_.OriginalFileName
+                $size = (Get-ChildItem -LiteralPath $dir -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+                $res += @{ p = "$($_.Driver)|$($_.ProviderName) $($_.ClassName) $($_.Version)"; s = [int64]$size }
+              }
+            }
+            Out-Json $res
+            """, elevated: true, timeoutSec: 300);
+        var files = PowerShell.AsArray(r).Select(x => new CleanupFile(x.S("p"), x.L("s"))).OrderByDescending(f => f.Bytes).ToList();
+        LastScan["oldDrivers"] = (files, new() { "DriverStore" });
+        return new CleanupScan("oldDrivers", true, false, new() { "DriverStore" }, files.Sum(f => f.Bytes), files.Count, files.Take(200).ToList());
+    }
+
+    static async Task<CleanupResult> CleanOldDrivers()
+    {
+        if (!LastScan.TryGetValue("oldDrivers", out var s)) throw new MiguException("SCAN_FIRST", "Scan first.");
+        var infs = s.Files.Select(f => f.Path.Split('|')[0]).Where(i => System.Text.RegularExpressions.Regex.IsMatch(i, @"^oem\d+\.inf$", RegexOptions.IgnoreCase)).ToList();
+        var r = await PowerShell.RunJson($$"""
+            $infs = @({{PowerShell.JsonArg(infs)}})
+            $ok = @()
+            foreach ($i in $infs) { & pnputil.exe /delete-driver $i | Out-Null; if ($LASTEXITCODE -eq 0) { $ok += $i } }
+            Out-Json $ok
+            """, elevated: true, timeoutSec: 900);
+        var removed = PowerShell.AsArray(r).Select(x => x?.ToString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var freed = s.Files.Where(f => removed.Contains(f.Path.Split('|')[0])).Sum(f => f.Bytes);
+        LastScan.Remove("oldDrivers");
+        return new CleanupResult("oldDrivers", freed, removed.Count, infs.Count - removed.Count);
+    }
+
     public static async Task<List<CleanupScan>> Scan(IEnumerable<string> ids)
     {
         var outList = new List<CleanupScan>();
@@ -114,6 +205,7 @@ public static class Cleanup
         {
             if (id == "recycleBin") { outList.Add(await ScanRecycleBin()); continue; }
             if (id == "doCache") { outList.Add(await ScanDeliveryOptimization()); continue; }
+            if (id == "oldDrivers") { outList.Add(await ScanOldDrivers()); continue; }
             var cat = Cats.FirstOrDefault(c => c.Id == id);
             if (cat == null) continue;
             var (files, roots, partial) = await Task.Run(() =>
@@ -170,6 +262,7 @@ public static class Cleanup
                     results.Add(new CleanupResult(id, before.Bytes, 0, 0));
                     continue;
                 }
+                if (id == "oldDrivers") { results.Add(await CleanOldDrivers()); continue; }
                 var cat = Cats.First(c => c.Id == id);
                 if (!LastScan.TryGetValue(id, out var s)) throw new MiguException("SCAN_FIRST", "Scan first.");
                 var files = s.Files.Where(f => Inside(f.Path, s.Roots)).ToList();
