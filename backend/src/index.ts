@@ -1,7 +1,12 @@
 // Migu backend (Cloudflare Worker). Handles Discord sign-in, verifies guild membership and roles with the
 // Discord API on every request, and serves the tweak library signed with Ed25519. Locked tweaks are sent
 // without their actions, so a client cannot apply what the user's role does not include.
-import { groups, tweaks, presets } from './catalog/tweaks';
+import { groups as baseGroups, tweaks as baseTweaks, presets as basePresets } from './catalog/tweaks';
+import { extraGroups, extraTweaks, extraPresets } from './catalog/tweaks-extra';
+
+const groups = [...baseGroups, ...extraGroups];
+const tweaks = [...baseTweaks, ...extraTweaks];
+const presets = [...basePresets, ...extraPresets];
 import { bios, knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';
 
