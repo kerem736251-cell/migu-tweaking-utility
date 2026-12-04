@@ -14,6 +14,12 @@ public static class Program
     public static void Main(string[] args)
     {
         using var mutex = new Mutex(true, MutexName, out var first);
+        if (!first && args.Contains("--relaunch"))
+        {
+            // Restarted (e.g. as administrator) by the previous instance: wait for it to exit and take over.
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(20)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first)
         {
             // Bring the running instance to the front instead of starting a second one.

@@ -87,21 +87,20 @@ public sealed class MainWindow : Window
 
     async Task Start()
     {
-        _body.Content = Splash();
         Log.Prune(SettingsStore.Current.KeepLogsDays);
         Api.LoadToken();
         _ = State.LoadSystem();
         _ = Api.FetchContent();
-        State.Auth = await Auth.Refresh();
+        // Start-up checks (connection, updates, admin rights, Discord roles) before the app opens.
+        var boot = new StartupView();
+        _body.Content = boot;
+        var auth = await boot.Run();
+        if (auth == null) return; // closing: update installer or admin restart
+        State.Auth = auth;
         Render();
         if (State.Session != null) _ = State.RefreshStatuses();
         _authTimer.Start();
         _updateTimer.Start();
-        if (SettingsStore.Current.AutoCheckUpdates)
-        {
-            await Task.Delay(8000);
-            await Updater.Check();
-        }
     }
 
     /// <summary>Roles are re-verified by the server periodically; access changes apply immediately.</summary>
