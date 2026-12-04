@@ -4,10 +4,11 @@
 import { groups as baseGroups, tweaks as baseTweaks, presets as basePresets } from './catalog/tweaks';
 import { extraGroups, extraTweaks, extraPresets } from './catalog/tweaks-extra';
 import { netAppGroups, netAppTweaks, netAppPresets } from './catalog/tweaks-net-apps';
+import { goalGroups, goalTweaks, goalPresets } from './catalog/tweaks-goals';
 
-const groups = [...baseGroups, ...extraGroups, ...netAppGroups];
-const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks];
-const presets = [...basePresets, ...extraPresets, ...netAppPresets];
+const groups = [...baseGroups, ...extraGroups, ...netAppGroups, ...goalGroups];
+const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks, ...goalTweaks];
+const presets = [...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets];
 import { knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
 import { bios, biosGroups } from './catalog/bios';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';
@@ -28,7 +29,7 @@ export interface Env {
   SIGNING_KEY: string;
 }
 
-const CATALOG_VERSION = '2026.12.04-2';
+const CATALOG_VERSION = '2026.12.04-3';
 const FEATURES: FeatureGates = { bios: 'member', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
 const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
 const SESSION_TTL = 30 * 86400;

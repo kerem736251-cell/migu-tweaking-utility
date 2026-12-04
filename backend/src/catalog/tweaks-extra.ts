@@ -28,7 +28,7 @@ const BK = "HKCU:\\Software\\Migu Tweaking Utility\\Backup";
  * revert. powercfg /qh also lists hidden settings; the last two hex values it prints are the AC and DC indexes,
  * which works in every Windows display language.
  */
-function power(key: string, sub: string, setting: string, value: number): PsAction {
+export function power(key: string, sub: string, setting: string, value: number): PsAction {
   const read = `$q = (powercfg.exe /qh scheme_current ${sub} ${setting}) -join ' '; $m = [regex]::Matches($q, '0x[0-9a-fA-F]{8}'); if ($m.Count -lt 2) { throw 'Power setting not available on this PC' }; $ac = [Convert]::ToInt64($m[$m.Count - 2].Value, 16)`;
   return ps(true,
     `${read}; if (-not (Test-Path '${BK}')) { New-Item '${BK}' -Force | Out-Null }; if ($null -eq (Get-ItemProperty '${BK}' -Name '${key}' -ErrorAction SilentlyContinue)) { New-ItemProperty '${BK}' -Name '${key}' -Value $ac -PropertyType QWord -Force | Out-Null }; powercfg.exe /setacvalueindex scheme_current ${sub} ${setting} ${value}; if ($LASTEXITCODE -ne 0) { throw 'powercfg failed' }; powercfg.exe /setactive scheme_current`,

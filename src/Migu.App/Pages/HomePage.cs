@@ -11,7 +11,7 @@ namespace Migu.App.Pages;
 public sealed class HomePage : PageBase
 {
     readonly MainWindow _w;
-    Region? _rec, _ops, _score, _sys, _presets;
+    Region? _rec, _ops, _score, _sys, _presets, _goals;
     readonly Sparkline _cpuLine = new() { Height = 52 }, _gpuLine = new() { Height = 52 }, _ramLine = new() { Height = 52 };
     readonly TextBlock _cpuVal = Big(), _gpuVal = Big(), _ramVal = Big(), _ramSub = U.Txt("", Theme.FsSmall, Theme.Muted), _cpuSub = U.Txt("", Theme.FsSmall, Theme.Muted), _gpuSub = U.Txt("", Theme.FsSmall, Theme.Muted);
 
@@ -56,6 +56,10 @@ public sealed class HomePage : PageBase
         On(() => Perf.Sampled += sample, () => Perf.Sampled -= sample);
         OnSample();
 
+        // Optimize by goal: one click applies the safe, recommended tweaks for a goal, one click reverts it.
+        _goals = new Region(Goals);
+        Add(_goals);
+
         // Quick actions
         var quick = new[] { ("bios", "bios"), ("gpu", "gpu"), ("debloat", "debloat"), ("windows", "windows"), ("cleanup", "cleanup") }
             .Select(q => (UIElement)Quick(q.Item1, q.Item2));
@@ -83,7 +87,7 @@ public sealed class HomePage : PageBase
         On(() => Log.Added += onLog, () => Log.Added -= onLog);
     }
 
-    void Refresh() { _rec?.Update(); _score?.Update(); _presets?.Update(); }
+    void Refresh() { _rec?.Update(); _score?.Update(); _presets?.Update(); _goals?.Update(); }
 
     void Names()
     {
@@ -101,6 +105,75 @@ public sealed class HomePage : PageBase
         _cpuLine.Set(Perf.Cpu);
         _gpuLine.Set(Perf.Gpu);
         _ramLine.Set(Perf.Ram);
+    }
+
+    static readonly (string Id, string Icon, string[] Groups)[] GoalDefs =
+    {
+        ("frames", "rocket", new[] { "gaming", "games", "visuals", "wingfx", "nvdriver", "background", "cpu", "customos" }),
+        ("smooth", "layers", new[] { "memory", "storage", "responsiveness", "powersave", "services" }),
+        ("input", "mouse", new[] { "input", "latency", "nvsystem" }),
+        ("ping", "wifi", new[] { "network", "net-adapter", "net-bufferbloat", "net-dns" }),
+        ("clean", "trash", new[] { "privacy", "telemetry", "ads", "edge", "updates", "winprivacy", "taskbar", "start", "explorer" }),
+    };
+
+    UIElement Goals()
+    {
+        var cat = State.Catalog;
+        if (cat == null) return new Border();
+        var cards = GoalDefs.Select((d, i) =>
+        {
+            var tweaks = cat.Tweaks.Where(t => d.Groups.Contains(t.Group)).ToList();
+            var usable = tweaks.Where(t => !t.Locked && State.StatusOf(t) is not (TweakStatus.Unavailable or TweakStatus.Locked)).ToList();
+            var applied = usable.Where(t => State.StatusOf(t) == TweakStatus.Applied).ToList();
+            var pending = usable.Where(t => t.Recommended && State.StatusOf(t) is TweakStatus.NotApplied or TweakStatus.Partial).ToList();
+            var locked = tweaks.Count(t => t.Locked);
+            var busy = tweaks.Any(t => State.Busy.Contains(t.Id));
+
+            var num = U.Txt($"0{i + 1}", 12, Theme.Dim, FontWeights.SemiBold, font: Theme.Mono);
+            var head = U.Split(Fx.GlowTile(d.Icon, 36, applied.Count > 0), num);
+            var title = U.Txt(L.T($"goal.{d.Id}"), 16, Theme.White, FontWeights.SemiBold, font: Theme.Display);
+            var desc = new TextBlock { Text = L.T($"goal.{d.Id}.desc"), FontSize = Theme.FsSmall, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Height = 34 };
+            var tags = new WrapPanel();
+            foreach (var tag in L.T($"goal.{d.Id}.tags").Split('|'))
+            {
+                var c = U.Chip(tag, null, Theme.Text2, Theme.Transparent, Theme.Line2);
+                c.Margin = new Thickness(0, 0, 5, 5);
+                tags.Children.Add(c);
+            }
+            var bar = new Progress(usable.Count == 0 ? 0 : (double)applied.Count / usable.Count, height: 3);
+            var count = U.Split(U.Txt(L.T("goal.applied", ("a", applied.Count), ("n", usable.Count)), 11.5, Theme.Muted),
+                locked > 0 ? U.Row(4, Icons.Get("lock", 11, Theme.Dim), U.Txt($"{locked}", 11.5, Theme.Dim)) : null);
+
+            var go = new Btn(pending.Count > 0 ? L.T("goal.optimize", ("n", pending.Count)) : L.T("goal.done"), pending.Count > 0 ? "zap" : "check", pending.Count > 0 ? BtnKind.Primary : BtnKind.Ghost)
+            { Busy = busy, IsEnabled = pending.Count > 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+            go.Click += async () =>
+            {
+                var body = Overlay.Bullets(pending.Select(t => $"{L.Loc(t.Title)}: {L.Loc(t.Consequences)}"));
+                var note = U.Txt(L.T("tweak.backupNote"), 12, Theme.Muted, wrap: true);
+                note.Margin = new Thickness(0, 12, 0, 0);
+                body.Children.Add(note);
+                if (await Overlay.Confirm(L.T("goal.confirm", ("name", L.T($"goal.{d.Id}")), ("n", pending.Count)), body, L.T("tweak.apply")))
+                    await State.RunTweaks(true, pending.Select(t => t.Id).ToList());
+            };
+            var undo = new Btn(null, "restart", BtnKind.Ghost) { ToolTip = L.T("goal.revert"), IsEnabled = applied.Count > 0 && !busy };
+            undo.Click += async () =>
+            {
+                if (await Overlay.Confirm(L.T("goal.revertConfirm", ("name", L.T($"goal.{d.Id}")), ("n", applied.Count)), Overlay.Bullets(applied.Select(t => L.Loc(t.Title))), L.T("tweak.revert")))
+                    await State.RunTweaks(false, applied.Select(t => t.Id).ToList());
+            };
+            var actions = new Grid();
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            actions.Children.Add(go);
+            undo.Margin = new Thickness(6, 0, 0, 0);
+            Grid.SetColumn(undo, 1); actions.Children.Add(undo);
+
+            var col = U.Col(10, head, U.Col(4, title, desc), tags, U.Col(6, count, bar), actions);
+            return (UIElement)Fx.Lift(U.Box(col, Fx.HeroBg(), Theme.Line2, 14, new Thickness(16, 16, 16, 14)));
+        });
+        var label = U.Split(U.Col(2, U.Txt(L.T("goal.title"), Theme.FsSection + 2, Theme.White, FontWeights.SemiBold, font: Theme.Display), U.Txt(L.T("goal.sub"), Theme.FsSmall, Theme.Muted)));
+        label.Margin = new Thickness(2, 6, 0, 12);
+        return U.Col(0, label, U.Cols(5, cards, 12));
     }
 
     static Border Metric(string icon, string label, TextBlock value, TextBlock sub, Sparkline line)

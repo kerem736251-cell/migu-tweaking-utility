@@ -88,6 +88,8 @@ public static class Fx
         "chrome" or "brave" => "globe",
         "obs" => "monitor",
         "steam" => "play",
+        "powersave" => "zap",
+        "latency" => "mouse",
         _ => "sliders",
     };
 
@@ -103,6 +105,8 @@ public static class Fx
         "preset.lean" => "layers",
         "preset.max-debloat" => "trash",
         "preset.nv-balanced" => "gpu",
+        "preset.no-powersave" => "zap",
+        "preset.input-delay" => "mouse",
         _ => "sliders",
     };
 
@@ -126,6 +130,8 @@ public static class Fx
         "discord" or "steam" => new[] { "fps", "clean" },
         "chrome" or "brave" => new[] { "privacy", "clean" },
         "obs" => new[] { "fps", "latency" },
+        "powersave" => new[] { "fps", "latency" },
+        "latency" => new[] { "latency" },
         _ => Array.Empty<string>(),
     };
 
