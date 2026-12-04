@@ -51,6 +51,7 @@ export const extraGroups: TweakGroup[] = [
   { id: 'cpu', category: 'windows', title: L('CPU & power plan', 'CPU & Energieplan'), description: L('Keep cores awake and boosting. Applied to your active power plan.', 'Kerne wach und im Boost halten. Wird auf deinen aktiven Energieplan angewendet.') },
   { id: 'memory', category: 'windows', title: L('Memory & system', 'Arbeitsspeicher & System'), description: L('Kernel, timer and memory behaviour.', 'Kernel-, Timer- und Speicherverhalten.') },
   { id: 'storage', category: 'windows', title: L('Storage & file system', 'Speicher & Dateisystem'), description: L('Less disk overhead and more free space.', 'Weniger Datenträger-Overhead und mehr freier Speicher.') },
+  { id: 'customos', category: 'windows', title: L('CustomOS', 'CustomOS'), description: L('What stripped-down gaming Windows builds change, applied to your existing install and fully reversible.', 'Was abgespeckte Gaming-Windows-Builds ändern – auf deiner bestehenden Installation und vollständig umkehrbar.') },
   { id: 'games', category: 'windows', title: L('Game profiles', 'Spielprofile'), description: L('High CPU and I/O priority for specific games, every time they start.', 'Hohe CPU- und I/O-Priorität für bestimmte Spiele – bei jedem Start.') },
 ];
 
@@ -420,6 +421,95 @@ export const extraTweaks: Tweak[] = [
     description: L('Explorer stops scanning folder contents to guess a layout (Pictures, Music…), which makes large folders open faster.', 'Der Explorer analysiert Ordnerinhalte nicht mehr für ein Layout (Bilder, Musik …) – große Ordner öffnen schneller.'),
     consequences: L('All folders use the general layout.', 'Alle Ordner nutzen das allgemeine Layout.'),
     actions: [sz('HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell', 'FolderType', 'NotSpecified', 'delete')],
+  },
+
+  // ===================================================================== WINDOWS · CustomOS
+  {
+    id: 'os.vbs', category: 'windows', group: 'customos', tier: 'vip', risk: 'high', requiresRestart: 'reboot',
+    title: L('Disable Memory Integrity & VBS', 'Speicher-Integrität & VBS deaktivieren'),
+    description: L('Turns off virtualization-based security and Memory Integrity (HVCI). Microsoft itself names this as an option to gain gaming performance, often 5–10% on older CPUs.', 'Schaltet virtualisierungsbasierte Sicherheit und Speicher-Integrität (HVCI) ab. Microsoft selbst nennt das als Option für mehr Spieleleistung, oft 5–10 % auf älteren CPUs.'),
+    consequences: L('Less protection against kernel-level malware. A few anti-cheats or corporate policies require it on.', 'Weniger Schutz vor Kernel-Malware. Einige Anti-Cheats oder Firmenrichtlinien verlangen es eingeschaltet.'),
+    actions: [
+      dw('HKLM\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity', 'Enabled', 0, 1),
+      dw('HKLM\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard', 'EnableVirtualizationBasedSecurity', 0, 'delete'),
+    ],
+  },
+  {
+    id: 'os.smartscreen', category: 'windows', group: 'customos', tier: 'vip', risk: 'medium', requiresRestart: 'none',
+    title: L('Disable SmartScreen for apps', 'SmartScreen für Apps deaktivieren'),
+    description: L('Windows no longer checks every downloaded program with Microsoft before it runs.', 'Windows prüft heruntergeladene Programme vor dem Start nicht mehr bei Microsoft.'),
+    consequences: L('No warning before running unknown downloads. Only run software you trust.', 'Keine Warnung mehr vor unbekannten Downloads. Starte nur Software, der du vertraust.'),
+    actions: [dw('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', 'EnableSmartScreen', 0, 'delete')],
+  },
+  {
+    id: 'os.lockscreen', category: 'windows', group: 'customos', tier: 'booster', risk: 'low', requiresRestart: 'none',
+    title: L('Skip the lock screen', 'Sperrbildschirm überspringen'),
+    description: L('Goes straight to the sign-in box at start and when waking the PC.', 'Geht beim Start und Aufwecken direkt zur Anmeldung.'),
+    consequences: L('No clock and widgets before sign-in.', 'Keine Uhr und Widgets vor der Anmeldung.'),
+    actions: [dw('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization', 'NoLockScreen', 1, 'delete')],
+  },
+  {
+    id: 'os.uac-quiet', category: 'windows', group: 'customos', tier: 'vip', risk: 'high', requiresRestart: 'none',
+    title: L('No admin prompts (UAC silent)', 'Keine Admin-Abfragen (UAC still)'),
+    description: L('Administrators are no longer asked for confirmation; UAC itself stays on, so Store apps keep working.', 'Administratoren werden nicht mehr gefragt; UAC selbst bleibt an, damit Store-Apps weiter funktionieren.'),
+    consequences: L('Any program you start can make system changes without asking. Not recommended for shared PCs.', 'Jedes gestartete Programm kann ohne Nachfrage Systemänderungen machen. Nicht für gemeinsam genutzte PCs.'),
+    actions: [dw('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'ConsentPromptBehaviorAdmin', 0, 5)],
+  },
+  {
+    id: 'os.notifications', category: 'windows', group: 'customos', tier: 'booster', risk: 'low', requiresRestart: 'signout',
+    title: L('Turn off all notifications', 'Alle Benachrichtigungen ausschalten'),
+    description: L('No toast pop-ups from any app, ever. Nothing slides over your game.', 'Keine Pop-ups von irgendeiner App. Nichts schiebt sich über dein Spiel.'),
+    consequences: L('You also miss notifications you might want (Discord, mail).', 'Du verpasst auch gewünschte Benachrichtigungen (Discord, Mail).'),
+    actions: [dw('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications', 'ToastEnabled', 0, 1)],
+  },
+  {
+    id: 'os.storage-sense', category: 'windows', group: 'customos', tier: 'member', risk: 'low', requiresRestart: 'none',
+    title: L('Disable Storage Sense', 'Speicheroptimierung deaktivieren'),
+    description: L('Windows stops deleting files in the background on its own; you clean with Migu instead.', 'Windows löscht nicht mehr selbst im Hintergrund Dateien; du räumst mit Migu auf.'),
+    consequences: L('Downloads and Recycle Bin are no longer cleaned automatically.', 'Downloads und Papierkorb werden nicht mehr automatisch geleert.'),
+    actions: [dw('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy', '01', 0, 1)],
+  },
+  {
+    id: 'os.app-archiving', category: 'windows', group: 'customos', tier: 'member', risk: 'low', requiresRestart: 'none', minBuild: 22000,
+    title: L('Disable automatic app archiving', 'Automatisches App-Archivieren deaktivieren'),
+    description: L('Windows stops removing files of rarely used Store apps.', 'Windows entfernt keine Dateien selten genutzter Store-Apps mehr.'),
+    consequences: L('Unused Store apps keep using their disk space.', 'Ungenutzte Store-Apps behalten ihren Speicherplatz.'),
+    actions: [dw('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Appx', 'AllowAutomaticAppArchiving', 0, 'delete')],
+  },
+  {
+    id: 'os.aero-shake', category: 'windows', group: 'customos', tier: 'member', risk: 'low', requiresRestart: 'explorer',
+    title: L('Disable shake to minimize', 'Schütteln zum Minimieren deaktivieren'),
+    description: L('Shaking a window while dragging no longer minimizes all others.', 'Schütteln eines Fensters beim Ziehen minimiert nicht mehr alle anderen.'),
+    consequences: L('None.', 'Keine.'),
+    actions: [dw(ADV, 'DisallowShaking', 1, 'delete')],
+  },
+  {
+    id: 'os.spotlight', category: 'windows', group: 'customos', tier: 'member', risk: 'low', requiresRestart: 'none',
+    title: L('Disable Windows Spotlight', 'Windows-Blickpunkt deaktivieren'),
+    description: L('No more downloaded pictures, "Learn about this picture" icons and promos on the desktop and lock screen.', 'Keine heruntergeladenen Bilder, „Mehr über dieses Bild“-Symbole und Werbung auf Desktop und Sperrbildschirm.'),
+    consequences: L('Use your own wallpaper instead.', 'Nutze stattdessen dein eigenes Hintergrundbild.'),
+    actions: [dw('HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent', 'DisableWindowsSpotlightFeatures', 1, 'delete'), dw('HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent', 'DisableSpotlightCollectionOnDesktop', 1, 'delete')],
+  },
+  {
+    id: 'os.sign-in-animation', category: 'windows', group: 'customos', tier: 'member', risk: 'low', requiresRestart: 'none',
+    title: L('Skip first sign-in animation', 'Animation bei der ersten Anmeldung überspringen'),
+    description: L('New accounts go straight to the desktop instead of the "Hi / We\'re getting things ready" screens.', 'Neue Konten gehen direkt zum Desktop statt zu „Hallo / Wir bereiten alles vor“.'),
+    consequences: L('None.', 'Keine.'),
+    actions: [dw('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'EnableFirstLogonAnimation', 0, 'delete')],
+  },
+  {
+    id: 'os.mitigations-sehop', category: 'windows', group: 'customos', tier: 'developer', risk: 'high', requiresRestart: 'reboot', experimental: true,
+    title: L('Disable SEHOP', 'SEHOP deaktivieren'),
+    description: L('Turns off Structured Exception Handler Overwrite Protection, as some gaming OS builds do.', 'Schaltet den SEHOP-Schutz ab, wie es manche Gaming-OS-Builds tun.'),
+    consequences: L('Weaker protection against a class of exploits; no measurable FPS gain on modern CPUs.', 'Schwächerer Schutz gegen eine Klasse von Exploits; kein messbarer FPS-Gewinn auf modernen CPUs.'),
+    actions: [dw('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel', 'DisableExceptionChainValidation', 1, 'delete')],
+  },
+  {
+    id: 'os.edge-uninstall-allow', category: 'windows', group: 'customos', tier: 'booster', risk: 'low', requiresRestart: 'none',
+    title: L('Allow uninstalling Edge (EU)', 'Edge-Deinstallation erlauben (EU)'),
+    description: L('Unlocks the Uninstall button for Microsoft Edge in Settings > Apps, as allowed in the EEA.', 'Schaltet den Deinstallieren-Knopf für Microsoft Edge in Einstellungen > Apps frei, wie im EWR erlaubt.'),
+    consequences: L('Some Windows widgets open links in another browser afterwards.', 'Einige Windows-Widgets öffnen Links danach in einem anderen Browser.'),
+    actions: [{ type: 'reg', path: 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Microsoft Edge', name: 'NoRemove', valueType: 'DWord', value: 0, revertTo: { value: 1 } }],
   },
 
   // ===================================================================== WINDOWS · games
