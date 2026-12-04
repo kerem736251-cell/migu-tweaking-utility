@@ -62,7 +62,7 @@ export type NvidiaAction = {
 
 export type TweakAction = RegAction | ServiceAction | TaskAction | PsAction | NvidiaAction;
 
-export type TweakCategory = 'debloat' | 'windows' | 'gpu';
+export type TweakCategory = 'debloat' | 'windows' | 'gpu' | 'network' | 'apps';
 
 export type Tweak = {
   id: string;
@@ -95,6 +95,8 @@ export type Preset = {
 
 export type BiosTweak = {
   id: string;
+  /** BIOS page section (see biosGroups). */
+  group?: string;
   tier: Tier;
   title: Localized;
   description: Localized;
@@ -151,6 +153,7 @@ export type Catalog = {
   tweaks: Tweak[];
   presets: Preset[];
   bios: BiosTweak[];
+  biosGroups: { id: string; title: Localized }[];
   knownApps: { id: string; name: Localized; recommended: boolean; note?: Localized }[];
   tools: { npi?: { url?: string; sha256?: string; releasesApi: string } };
 };

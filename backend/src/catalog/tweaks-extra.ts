@@ -46,7 +46,7 @@ export const extraGroups: TweakGroup[] = [
   { id: 'edge', category: 'debloat', title: L('Microsoft Edge', 'Microsoft Edge'), description: L('Quiet Edge down without uninstalling it.', 'Bring Edge zur Ruhe, ohne es zu deinstallieren.') },
   { id: 'updates', category: 'debloat', title: L('Windows Update', 'Windows Update'), description: L('Keep updates, but on your terms.', 'Updates behalten – aber zu deinen Bedingungen.') },
 
-  { id: 'network', category: 'windows', title: L('Network & latency', 'Netzwerk & Latenz'), description: L('Lower ping jitter and stop network adapters from sleeping.', 'Weniger Ping-Schwankungen und keine schlafenden Netzwerkadapter.') },
+  { id: 'network', category: 'network', title: L('Latency', 'Latenz'), description: L('TCP behaviour tuned for games.', 'TCP-Verhalten für Spiele optimiert.') },
   { id: 'input', category: 'windows', title: L('Mouse & keyboard', 'Maus & Tastatur'), description: L('Faster key repeat and no accidental pop-ups while gaming.', 'Schnellere Tastenwiederholung und keine versehentlichen Pop-ups beim Zocken.') },
   { id: 'cpu', category: 'windows', title: L('CPU & power plan', 'CPU & Energieplan'), description: L('Keep cores awake and boosting. Applied to your active power plan.', 'Kerne wach und im Boost halten. Wird auf deinen aktiven Energieplan angewendet.') },
   { id: 'memory', category: 'windows', title: L('Memory & system', 'Arbeitsspeicher & System'), description: L('Kernel, timer and memory behaviour.', 'Kernel-, Timer- und Speicherverhalten.') },
@@ -216,7 +216,7 @@ export const extraTweaks: Tweak[] = [
 
   // ===================================================================== WINDOWS · network
   {
-    id: 'net.nagle', category: 'windows', group: 'network', tier: 'booster', risk: 'low', requiresRestart: 'reboot',
+    id: 'net.nagle', category: 'network', group: 'network', tier: 'booster', risk: 'low', requiresRestart: 'reboot',
     title: L('Disable Nagle\'s algorithm', 'Nagle-Algorithmus deaktivieren'),
     description: L('Sends small TCP packets immediately instead of bundling them, on every active network adapter.', 'Sendet kleine TCP-Pakete sofort statt gebündelt – auf jedem aktiven Netzwerkadapter.'),
     consequences: L('Can reduce latency in TCP-based games. Slightly more packets on the network.', 'Kann die Latenz in TCP-basierten Spielen senken. Etwas mehr Pakete im Netzwerk.'),
@@ -226,7 +226,7 @@ export const extraTweaks: Tweak[] = [
       "[bool](Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' | Where-Object { (Get-ItemProperty $_.PSPath).TCPNoDelay -eq 1 })")],
   },
   {
-    id: 'net.adapter-power', category: 'windows', group: 'network', tier: 'member', risk: 'low', requiresRestart: 'none', recommended: true,
+    id: 'net.adapter-power', category: 'network', group: 'network', tier: 'member', risk: 'low', requiresRestart: 'none', recommended: true,
     title: L('Keep network adapters awake', 'Netzwerkadapter wach halten'),
     description: L('Stops Windows from turning off your Ethernet/Wi-Fi adapter to save power.', 'Windows schaltet deinen Ethernet-/WLAN-Adapter nicht mehr zum Stromsparen ab.'),
     consequences: L('Fixes random disconnects and lag spikes after idle. Slightly more power use on laptops.', 'Behebt zufällige Verbindungsabbrüche und Lags nach Leerlauf. Etwas mehr Stromverbrauch bei Laptops.'),
@@ -236,7 +236,7 @@ export const extraTweaks: Tweak[] = [
       "$a = Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Get-NetAdapterPowerManagement -ErrorAction SilentlyContinue; [bool]$a -and -not ($a | Where-Object { $_.AllowComputerToTurnOffDevice -eq 'Enabled' })")],
   },
   {
-    id: 'net.lso', category: 'windows', group: 'network', tier: 'vip', risk: 'low', requiresRestart: 'none',
+    id: 'net.lso', category: 'network', group: 'network', tier: 'vip', risk: 'low', requiresRestart: 'none',
     title: L('Disable Large Send Offload', 'Large Send Offload deaktivieren'),
     description: L('The CPU segments outgoing packets itself instead of the network card, which avoids buffering delays on some adapters.', 'Die CPU teilt ausgehende Pakete selbst auf statt der Netzwerkkarte – vermeidet Pufferverzögerungen bei manchen Adaptern.'),
     consequences: L('Slightly higher CPU use during large uploads. The adapter reconnects for a second.', 'Etwas mehr CPU-Last bei großen Uploads. Der Adapter verbindet sich kurz neu.'),
@@ -246,7 +246,7 @@ export const extraTweaks: Tweak[] = [
       "$l = Get-NetAdapterLso -ErrorAction SilentlyContinue; [bool]$l -and -not ($l | Where-Object { $_.IPv4Enabled -or $_.IPv6Enabled })")],
   },
   {
-    id: 'net.teredo', category: 'windows', group: 'network', tier: 'booster', risk: 'medium', requiresRestart: 'none',
+    id: 'net.teredo', category: 'network', group: 'network', tier: 'booster', risk: 'medium', requiresRestart: 'none',
     title: L('Disable Teredo tunneling', 'Teredo-Tunneling deaktivieren'),
     description: L('Turns off the Teredo IPv6-over-IPv4 tunnel adapter.', 'Schaltet den Teredo-Tunneladapter (IPv6 über IPv4) ab.'),
     consequences: L('Xbox app party chat and some Xbox Live multiplayer may report "Teredo unable to qualify".', 'Partychat in der Xbox-App und manches Xbox-Live-Multiplayer melden evtl. „Teredo kann sich nicht qualifizieren“.'),

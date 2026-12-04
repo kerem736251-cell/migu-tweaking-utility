@@ -1,42 +1,5 @@
-import type { BiosTweak, DriverEntry, Announcement, ChangelogEntry, Catalog, Localized } from '../types';
+import type { DriverEntry, Announcement, ChangelogEntry, Catalog, Localized } from '../types';
 const L = (en: string, de: string): Localized => ({ en, de });
-
-// BIOS optimizations, matched against SCEWIN "Setup Question" names (AMI Aptio). Names differ by vendor,
-// so patterns cover the common ASUS / MSI / Gigabyte / ASRock spellings. Unmatched tweaks show "Not available".
-export const bios: BiosTweak[] = [
-  { id: 'bios.rebar', tier: 'vip', recommended: true, questionPattern: '^(Re-?Size BAR Support|Resizable BAR|Re-Size BAR)$', targetOptionPattern: '^(Enabled|Auto)$',
-    title: L('Enable Resizable BAR', 'Resizable BAR aktivieren'),
-    description: L('Lets the CPU access all GPU memory at once. Improves FPS in many modern games on RTX 30/40/50 GPUs.', 'Die CPU kann auf den gesamten GPU-Speicher zugreifen. Mehr FPS in vielen modernen Spielen mit RTX 30/40/50.'),
-    consequences: L('Requires UEFI boot (CSM off) and Above 4G Decoding. A few older games run slightly slower.', 'Erfordert UEFI-Boot (CSM aus) und Above 4G Decoding. Einige ältere Spiele laufen etwas langsamer.') },
-  { id: 'bios.above4g', tier: 'vip', recommended: true, questionPattern: '^Above 4G (Decoding|memory/Crypto Currency mining)$', targetOptionPattern: '^Enabled$',
-    title: L('Enable Above 4G Decoding', 'Above 4G Decoding aktivieren'),
-    description: L('Allows 64-bit PCIe address space. Required for Resizable BAR.', 'Erlaubt 64-Bit-PCIe-Adressraum. Voraussetzung für Resizable BAR.'),
-    consequences: L('Only works with UEFI boot.', 'Funktioniert nur mit UEFI-Boot.') },
-  { id: 'bios.xmp', tier: 'vip', recommended: true, questionPattern: '^(Ai Overclock Tuner|Extreme Memory Profile\\(X\\.M\\.P\\)|Extreme Memory Profile \\(X\\.M\\.P\\.\\)|XMP|DRAM Profile Setting|Memory Profile|EXPO)$', targetOptionPattern: '^(XMP ?I?|XMP Profile ?1|Profile ?1|EXPO ?I?|Enabled|DOCP)$',
-    title: L('Enable XMP / EXPO memory profile', 'XMP/EXPO-Speicherprofil aktivieren'),
-    description: L('Runs your RAM at its rated speed instead of the slow JEDEC default.', 'Betreibt deinen RAM mit seiner Nenngeschwindigkeit statt mit dem langsamen JEDEC-Standard.'),
-    consequences: L('Rarely unstable on weak memory controllers. If the PC does not boot, clear CMOS.', 'Selten instabil bei schwachen Speichercontrollern. Startet der PC nicht, CMOS zurücksetzen.') },
-  { id: 'bios.cstates', tier: 'vip', questionPattern: '^(Global C-state Control|CPU C-states|C-States|C State Support|Intel\\(R\\) C-State|Package C State Limit)$', targetOptionPattern: '^(Disabled|C0/C1)$',
-    title: L('Disable CPU C-states', 'CPU-C-States deaktivieren'),
-    description: L('Keeps cores out of deep sleep states, reducing wake-up latency.', 'Hält Kerne aus tiefen Schlafzuständen fern und verringert die Aufwachlatenz.'),
-    consequences: L('Noticeably higher idle power use and temperatures; may lower boost clocks on some CPUs.', 'Deutlich höherer Leerlaufverbrauch und höhere Temperaturen; kann auf manchen CPUs den Boost senken.') },
-  { id: 'bios.spread-spectrum', tier: 'vip', questionPattern: '^(CPU Spread Spectrum|Spread Spectrum|BCLK Spread Spectrum|PCIe Spread Spectrum)$', targetOptionPattern: '^Disabled$',
-    title: L('Disable spread spectrum', 'Spread Spectrum deaktivieren'),
-    description: L('Keeps the base clock exactly constant instead of modulating it to reduce EMI.', 'Hält den Basistakt exakt konstant, statt ihn zur EMV-Reduzierung zu modulieren.'),
-    consequences: L('Slightly higher electromagnetic emissions. No downside for most users.', 'Etwas höhere elektromagnetische Abstrahlung. Für die meisten ohne Nachteil.') },
-  { id: 'bios.aspm', tier: 'vip', questionPattern: '^(Native ASPM|ASPM|PCI Express Native Power Management|PEG - ASPM|PCH PCIe ASPM)$', targetOptionPattern: '^Disabled$',
-    title: L('Disable PCIe link power saving (ASPM)', 'PCIe-Energiesparen (ASPM) deaktivieren'),
-    description: L('PCIe devices stay in full-power link state, avoiding wake-up latency.', 'PCIe-Geräte bleiben im vollen Energiezustand und vermeiden Aufwachlatenzen.'),
-    consequences: L('Slightly higher idle power use.', 'Etwas höherer Leerlaufverbrauch.') },
-  { id: 'bios.sata-lpm', tier: 'vip', questionPattern: '^(Aggressive LPM Support|SATA Aggressive Link Power Management)$', targetOptionPattern: '^Disabled$',
-    title: L('Disable SATA link power management', 'SATA-Link-Energieverwaltung deaktivieren'),
-    description: L('SATA drives stay ready instead of entering low-power link states.', 'SATA-Laufwerke bleiben bereit, statt in Energiespar-Zustände zu wechseln.'),
-    consequences: L('Slightly higher idle power use.', 'Etwas höherer Leerlaufverbrauch.') },
-  { id: 'bios.hpet', tier: 'developer', questionPattern: '^(High Precision Timer|HPET|High Precision Event Timer)$', targetOptionPattern: '^Disabled$',
-    title: L('Disable HPET (experimental)', 'HPET deaktivieren (experimentell)'),
-    description: L('Disables the High Precision Event Timer in firmware. Effects are system-dependent.', 'Deaktiviert den High Precision Event Timer in der Firmware. Auswirkungen sind systemabhängig.'),
-    consequences: L('Some software (audio, older games, anti-cheat) may misbehave. Benchmark before and after.', 'Manche Software (Audio, ältere Spiele, Anti-Cheat) kann sich falsch verhalten. Vorher und nachher testen.') },
-];
 
 // Appx package names with friendly names. "recommended" = safe for most users to remove.
 export const knownApps: Catalog['knownApps'] = [

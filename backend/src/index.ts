@@ -3,11 +3,13 @@
 // without their actions, so a client cannot apply what the user's role does not include.
 import { groups as baseGroups, tweaks as baseTweaks, presets as basePresets } from './catalog/tweaks';
 import { extraGroups, extraTweaks, extraPresets } from './catalog/tweaks-extra';
+import { netAppGroups, netAppTweaks, netAppPresets } from './catalog/tweaks-net-apps';
 
-const groups = [...baseGroups, ...extraGroups];
-const tweaks = [...baseTweaks, ...extraTweaks];
-const presets = [...basePresets, ...extraPresets];
-import { bios, knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
+const groups = [...baseGroups, ...extraGroups, ...netAppGroups];
+const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks];
+const presets = [...basePresets, ...extraPresets, ...netAppPresets];
+import { knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
+import { bios, biosGroups } from './catalog/bios';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';
 
 export interface Env {
@@ -26,7 +28,7 @@ export interface Env {
   SIGNING_KEY: string;
 }
 
-const CATALOG_VERSION = '2026.12.04-1';
+const CATALOG_VERSION = '2026.12.04-2';
 const FEATURES: FeatureGates = { bios: 'vip', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
 const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
 const SESSION_TTL = 30 * 86400;
@@ -174,6 +176,7 @@ async function route(req: Request, env: Env): Promise<Response> {
       groups, presets,
       tweaks: tweaks.map((t) => (allowed(t.tier) ? t : { ...t, actions: undefined })),
       bios: bios.map((b) => (allowed(b.tier) ? b : { ...b, questionPattern: '$^', targetOptionPattern: '$^' })),
+      biosGroups,
       knownApps,
       tools: { npi: { releasesApi: 'https://api.github.com/repos/Orbmu2k/nvidiaProfileInspector/releases/latest' } },
     };
