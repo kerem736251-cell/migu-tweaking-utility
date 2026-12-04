@@ -208,7 +208,9 @@ public sealed class MainWindow : Window
     UIElement Sidebar()
     {
         var dock = new DockPanel { LastChildFill = true };
-        var brand = U.Row(10, Icons.Logo(30), U.Txt("Migu", 15, Theme.Text, FontWeights.SemiBold, font: Theme.Display));
+        var logo = Icons.Logo(34);
+        logo.Effect = Fx.Glow(16, 0.45);
+        var brand = U.Row(11, logo, U.Col(0, U.Txt("MIGU", 15, Theme.White, FontWeights.Bold, font: Theme.Display), U.Txt("Tweaking Utility", 10.5, Theme.Muted)));
         brand.Margin = new Thickness(10, 2, 8, 18);
         DockPanel.SetDock(brand, Dock.Top);
         dock.Children.Add(brand);
@@ -250,6 +252,7 @@ public sealed class MainWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var ic = Icons.Get(icon, 16);
         ic.Margin = new Thickness(0, 0, 11, 0);
+        if (active) ic.Effect = Fx.Glow(10, 0.8);
         row.Children.Add(ic);
         var label = U.Txt(L.T("nav." + id), 13, null, active ? FontWeights.Medium : FontWeights.Normal);
         Grid.SetColumn(label, 1); row.Children.Add(label);
@@ -264,8 +267,9 @@ public sealed class MainWindow : Window
         if (tail is FrameworkElement tf) { tf.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tf, 2); row.Children.Add(tf); }
         var b = new Border
         {
-            CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
-            Background = active ? Theme.Surface3 : Theme.Transparent,
+            CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 8, 8), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
+            Background = active ? new LinearGradientBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x06, 0xFF, 0xFF, 0xFF), 0) : Theme.Transparent,
+            BorderBrush = active ? Theme.Line2 : Theme.Transparent, BorderThickness = new Thickness(1),
             Child = active
                 ? new Grid
                 {
@@ -273,8 +277,8 @@ public sealed class MainWindow : Window
                     {
                         new Border
                         {
-                            Width = 2, Height = 14, CornerRadius = new CornerRadius(1), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left,
-                            Margin = new Thickness(-10, 0, 0, 0), Effect = Fx.Glow(6, 0.6),
+                            Width = 3, Height = 16, CornerRadius = new CornerRadius(2), Background = Theme.White, HorizontalAlignment = HorizontalAlignment.Left,
+                            Margin = new Thickness(-11, 0, 0, 0), Effect = Fx.Glow(10, 0.9),
                         },
                         row,
                     },
@@ -312,9 +316,9 @@ public sealed class MainWindow : Window
         var gear = Icons.Get("settings", 15, Theme.Muted);
         gear.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(gear, 2); g.Children.Add(gear);
-        var card = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Cursor = Cursors.Hand, Child = g, ToolTip = L.T("auth.verified"), Background = Theme.Transparent };
-        card.MouseEnter += (_, _) => card.Background = Theme.Surface2;
-        card.MouseLeave += (_, _) => card.Background = Theme.Transparent;
+        var card = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(9), Cursor = Cursors.Hand, Child = g, ToolTip = L.T("auth.verified"), Background = Fx.HeroBg(), BorderBrush = Theme.Line2, BorderThickness = new Thickness(1) };
+        card.MouseEnter += (_, _) => card.BorderBrush = Theme.Line3;
+        card.MouseLeave += (_, _) => card.BorderBrush = Theme.Line2;
         card.MouseLeftButtonUp += (_, _) => Go("settings");
         var ver = U.Txt($"v{AppConfig.Version}  ·  {State.Catalog?.Version ?? "-"}", 10.5, Theme.Dim, font: Theme.Mono);
         ver.Margin = new Thickness(10, 6, 0, 0);

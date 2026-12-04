@@ -125,17 +125,19 @@ public static class Perf
 public sealed class Sparkline : FrameworkElement
 {
     double[] _values = Array.Empty<double>();
-    static readonly Pen LinePen = Frozen(new Pen(Brushes.White, 1.4) { LineJoin = PenLineJoin.Round });
+    static readonly Pen LinePen = Frozen(new Pen(Brushes.White, 1.8) { LineJoin = PenLineJoin.Round });
     static readonly Brush Fill = FrozenBrush();
     static readonly Pen GridPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF)), 1));
 
     static Pen Frozen(Pen p) { p.Freeze(); return p; }
     static Brush FrozenBrush()
     {
-        var b = new LinearGradientBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90);
+        var b = new LinearGradientBrush(Color.FromArgb(0x3A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90);
         b.Freeze();
         return b;
     }
+
+    public Sparkline() { Effect = Fx.Glow(10, 0.55); }
 
     public void Set(IEnumerable<double> values) { _values = values.ToArray(); InvalidateVisual(); }
 
@@ -165,5 +167,7 @@ public sealed class Sparkline : FrameworkElement
         area.Freeze();
         dc.DrawGeometry(Fill, null, area);
         dc.DrawGeometry(null, LinePen, line);
+        var last = P(_values.Length - 1);
+        dc.DrawEllipse(Brushes.White, null, last, 2.6, 2.6);
     }
 }

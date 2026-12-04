@@ -15,21 +15,21 @@ public static class Theme
         return b;
     }
 
-    // Neutral greys with a hint of blue, like most pro desktop tools; borders are hairlines, not glows.
-    public static readonly SolidColorBrush Bg = B(0xFF0B0B0C);
-    public static readonly SolidColorBrush Bg2 = B(0xFF0E0E10);
-    public static readonly SolidColorBrush Sidebar = B(0xFF09090A);
-    public static readonly SolidColorBrush Surface = B(0xFF121214);
-    public static readonly SolidColorBrush Surface2 = B(0xFF161618);
-    public static readonly SolidColorBrush Surface3 = B(0xFF1C1C1F);
-    public static readonly SolidColorBrush Surface4 = B(0xFF26262A);
-    public static readonly SolidColorBrush Line = B(0x0FFFFFFF);
-    public static readonly SolidColorBrush Line2 = B(0x1AFFFFFF);
-    public static readonly SolidColorBrush Line3 = B(0x2EFFFFFF);
-    public static readonly SolidColorBrush Text = B(0xFFEDEDEF);
-    public static readonly SolidColorBrush Text2 = B(0xFFA1A1A8);
-    public static readonly SolidColorBrush Muted = B(0xFF77777F);
-    public static readonly SolidColorBrush Dim = B(0xFF4E4E55);
+    // Pure black surfaces with white neon accents.
+    public static readonly SolidColorBrush Bg = B(0xFF050505);
+    public static readonly SolidColorBrush Bg2 = B(0xFF0A0A0A);
+    public static readonly SolidColorBrush Sidebar = B(0xFF070707);
+    public static readonly SolidColorBrush Surface = B(0xFF0E0E0E);
+    public static readonly SolidColorBrush Surface2 = B(0xFF141414);
+    public static readonly SolidColorBrush Surface3 = B(0xFF1B1B1B);
+    public static readonly SolidColorBrush Surface4 = B(0xFF242424);
+    public static readonly SolidColorBrush Line = B(0x12FFFFFF);
+    public static readonly SolidColorBrush Line2 = B(0x1FFFFFFF);
+    public static readonly SolidColorBrush Line3 = B(0x33FFFFFF);
+    public static readonly SolidColorBrush Text = B(0xFFF3F3F3);
+    public static readonly SolidColorBrush Text2 = B(0xFFB5B5B5);
+    public static readonly SolidColorBrush Muted = B(0xFF7D7D7D);
+    public static readonly SolidColorBrush Dim = B(0xFF4F4F4F);
     public static readonly SolidColorBrush White = B(0xFFFFFFFF);
     public static readonly SolidColorBrush Black = B(0xFF000000);
     public static readonly SolidColorBrush Warn = B(0xFFD9C27A);
@@ -44,8 +44,8 @@ public static class Theme
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
 
-    public static readonly CornerRadius Radius = new(10);
-    public static readonly CornerRadius RadiusSm = new(7);
+    public static readonly CornerRadius Radius = new(14);
+    public static readonly CornerRadius RadiusSm = new(10);
 
     // Type scale: 24 page title, 15 section, 13 body, 12 secondary, 11 labels.
     public const double FsTitle = 24, FsSection = 15, FsBody = 13, FsSmall = 12, FsLabel = 11;
@@ -61,10 +61,10 @@ public static class Theme
             <Setter Property="Template">
               <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                  <Border x:Name="b" CornerRadius="3" Background="#2A2A2E" Margin="3" />
+                  <Border x:Name="b" CornerRadius="3" Background="#262626" Margin="3" />
                   <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#3A3A40" /></Trigger>
-                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="b" Property="Background" Value="#4A4A52" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#383838" /></Trigger>
+                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="b" Property="Background" Value="#4A4A4A" /></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </Setter.Value>
@@ -111,7 +111,7 @@ public static class Theme
             <Setter Property="Template">
               <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                  <Border Background="#1C1C1F" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="6" Padding="8,5">
+                  <Border Background="#1B1B1B" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,6">
                     <ContentPresenter />
                   </Border>
                 </ControlTemplate>
