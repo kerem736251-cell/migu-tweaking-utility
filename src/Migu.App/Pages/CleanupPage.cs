@@ -78,7 +78,7 @@ public sealed class CleanupPage : PageBase
         foreach (var g in new[] { "system", "cache", "deep", "personal" })
         {
             var items = Cats.Where(c => c.Group == g).Select(c => (UIElement)Item(c.Id, c.Icon));
-            Add(U.Card(L.T("cleanup.group." + g), null, U.Cols(g == "personal" ? 2 : 3, items, 12)));
+            Add(U.Card(L.T("cleanup.group." + g), null, U.Cols(2, items, 12)));
         }
         return col;
     }

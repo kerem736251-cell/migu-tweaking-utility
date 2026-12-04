@@ -40,6 +40,20 @@ public static class Theme
     public static readonly SolidColorBrush Transparent = B(0x00000000);
     public static readonly SolidColorBrush CloseRed = B(0xFFC42B1C);
 
+    // Shine: cards are lit from the top (lighter top edge and a soft vertical gradient), like brushed glass.
+    public static readonly Brush CardBg = Grad(0xFF18181B, 0xFF0F0F11);
+    public static readonly Brush Edge = Grad(0x38FFFFFF, 0x0CFFFFFF);
+    public static readonly Brush EdgeHover = Grad(0x66FFFFFF, 0x1AFFFFFF);
+    public static readonly Brush HeroBg = new Func<Brush>(() => { var b = new LinearGradientBrush(Color.FromRgb(0x1E, 0x1E, 0x22), Color.FromRgb(0x0D, 0x0D, 0x0F), new Point(0, 0), new Point(1, 1)); b.Freeze(); return b; })();
+
+    static Brush Grad(uint top, uint bottom)
+    {
+        static Color C(uint v) => Color.FromArgb((byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v);
+        var b = new LinearGradientBrush(C(top), C(bottom), 90);
+        b.Freeze();
+        return b;
+    }
+
     public static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI");
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas");

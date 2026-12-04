@@ -605,5 +605,11 @@
  "cleanup.cat.memoryDump": "Full memory dump",
  "cleanup.desc.memoryDump": "C:\\Windows\\MEMORY.DMP from the last blue screen, often several GB",
  "cleanup.cat.oldDrivers": "Old driver packages",
- "cleanup.desc.oldDrivers": "Superseded driver versions in the DriverStore. Packages in use are never removed. Scanned by Deep Scan."
+ "cleanup.desc.oldDrivers": "Superseded driver versions in the DriverStore. Packages in use are never removed. Scanned by Deep Scan.",
+ "bios.statTotal": "BIOS tweaks",
+ "bios.statUnlocked": "Unlocked for you",
+ "bios.statBoard": "On this board",
+ "bios.sectionFree": "{n} · {free} unlocked",
+ "bios.lockedFor": "{role}",
+ "bios.notRead": "Read BIOS first"
 }

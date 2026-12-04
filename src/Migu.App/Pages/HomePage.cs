@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -17,7 +17,12 @@ public sealed class HomePage : PageBase
 
     public HomePage(MainWindow w) { _w = w; }
 
-    static TextBlock Big() => U.Txt("–", 26, Theme.Text, FontWeights.SemiBold, font: Theme.Display);
+    static TextBlock Big()
+    {
+        var t = U.Txt("–", 26, Theme.White, FontWeights.SemiBold, font: Theme.Display);
+        t.Effect = Fx.Glow(12, 0.3);
+        return t;
+    }
 
     public override void Build()
     {

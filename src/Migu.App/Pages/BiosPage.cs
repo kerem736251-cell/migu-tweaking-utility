@@ -28,6 +28,7 @@ public sealed class BiosPage : PageBase
         }
         _main = new Region(Render);
         Add(_main);
+        On(() => State.SystemChanged += Update, () => State.SystemChanged -= Update);
         try { _status = Bios.Status(); _dump = Bios.Cached(); } catch (Exception e) { Overlay.Error(e); }
         _main.Update();
     }
@@ -71,8 +72,10 @@ public sealed class BiosPage : PageBase
 
         if (_dump == null)
         {
+            // Without a BIOS read the catalog is still shown, so everyone sees what exists and what their role unlocks.
             if (_status?.Configured == true)
-                Add(U.Box(U.Empty("bios", L.T("bios.readFirstTitle"), L.T("bios.readFirstBody"), new Btn(L.T("bios.read"), "refresh", BtnKind.Primary, Read) { Busy = _reading })));
+                Add(U.Callout("info", L.T("bios.readFirstTitle"), L.T("bios.readFirstBody"), action: new Btn(L.T("bios.read"), "refresh", BtnKind.Primary, Read) { Busy = _reading }));
+            Add(TweaksCard());
             return col;
         }
 
@@ -98,46 +101,56 @@ public sealed class BiosPage : PageBase
 
     UIElement TweaksCard()
     {
+        var read = _dump != null;
         var all = (State.Catalog?.Bios ?? new()).Select(tw =>
         {
-            var m = Bios.Match(tw, _dump!);
+            var m = read ? Bios.Match(tw, _dump!) : null;
             var current = m?.Setting.Options.FirstOrDefault(o => o.Current);
             return (Tw: tw, Setting: m?.Setting, Target: m?.Option, Current: current, Applied: m != null && current?.Value == m.Value.Option.Value);
         }).ToList();
+        var onlyAvail = read && _onlyAvailable;
         var available = all.Count(m => m.Setting != null);
         var unlocked = all.Count(m => State.Can(m.Tw.Tier));
         // "Apply recommended" only touches recommended, unlocked settings that exist on this board; the rest are picked one by one.
         var pending = all.Where(m => m.Tw.Recommended && m.Setting != null && !m.Applied && State.Can(m.Tw.Tier)).ToList();
-        Btn? applyRec = null;
+
+        var col = new StackPanel();
+        // Summary strip
+        UIElement Stat(string label, string value) => U.Col(2, U.Txt(label, Theme.FsLabel, Theme.Muted), U.Txt(value, Theme.FsSection, Theme.Text, FontWeights.SemiBold, font: Theme.Display));
+        UIElement Div() => new Border { Width = 1, Background = Theme.Line, Margin = new Thickness(0, 2, 0, 2) };
+        var stats = U.Row(24, Stat(L.T("bios.statTotal"), all.Count.ToString()), Div(), Stat(L.T("bios.statUnlocked"), unlocked.ToString()), Div(),
+            Stat(L.T("bios.statBoard"), read ? available.ToString() : "–"));
+        UIElement? action = null;
         if (pending.Count > 0)
         {
-            applyRec = new Btn(L.T("bios.applyRecommended", ("n", pending.Count)), "zap", BtnKind.Primary) { Busy = _applying };
-            applyRec.Click += () => Apply(pending.Select(m => new BiosChange(m.Setting!.Index, m.Target!.Value)).ToList(), pending.Select(m => $"{L.Loc(m.Tw.Title)}: {m.Target!.Label}").ToList());
+            var b = new Btn(L.T("bios.applyRecommended", ("n", pending.Count)), "zap", BtnKind.Primary) { Busy = _applying };
+            b.Click += () => Apply(pending.Select(m => new BiosChange(m.Setting!.Index, m.Target!.Value)).ToList(), pending.Select(m => $"{L.Loc(m.Tw.Title)}: {m.Target!.Label}").ToList());
+            action = b;
         }
-
-        var body = new StackPanel();
-        var summary = U.Split(
-            U.Txt(L.T("bios.summary", ("total", all.Count), ("avail", available), ("unlocked", unlocked)), 12.5, Theme.Muted, wrap: true),
-            new Segmented(new[] { ("avail", L.T("bios.filterAvailable")), ("all", L.T("bios.filterAll", ("n", all.Count))) }, id => (id == "avail") == _onlyAvailable, id => { _onlyAvailable = id == "avail"; _main?.Update(); }));
-        summary.Margin = new Thickness(0, 0, 0, 8);
-        body.Children.Add(summary);
+        var right = U.Row(12, read ? new Segmented(new[] { ("avail", L.T("bios.filterAvailable")), ("all", L.T("bios.filterAll", ("n", all.Count))) }, id => (id == "avail") == _onlyAvailable, id => { _onlyAvailable = id == "avail"; _main?.Update(); }) : null, action);
+        col.Children.Add(U.Box(U.Split(stats, right), Theme.HeroBg, Theme.Edge, 10, new Thickness(18, 14, 16, 14)));
 
         var groups = (State.Catalog?.BiosGroups ?? new()).Select(g => (g.Id, Title: L.Loc(g.Title))).ToList();
         foreach (var id in all.Select(m => m.Tw.Group ?? "").Distinct().Where(id => groups.All(g => g.Id != id))) groups.Add((id, L.T("bios.sectionOther")));
 
         foreach (var (gid, gtitle) in groups)
         {
-            var items = all.Where(m => (m.Tw.Group ?? "") == gid && (!_onlyAvailable || m.Setting != null)).ToList();
+            var items = all.Where(m => (m.Tw.Group ?? "") == gid && (!onlyAvail || m.Setting != null)).ToList();
             if (items.Count == 0) continue;
-            var applied = items.Count(m => m.Applied);
+            var free = items.Count(m => State.Can(m.Tw.Tier));
             var open = _open.Contains(gid);
             var rows = new StackPanel { Visibility = open ? Visibility.Visible : Visibility.Collapsed };
-            foreach (var m in items) rows.Children.Add(TweakRow(m.Tw, m.Setting, m.Target, m.Current, m.Applied));
-
+            foreach (var m in items)
+            {
+                rows.Children.Add(new Border { Height = 1, Background = Theme.Line });
+                rows.Children.Add(TweakRow(m.Tw, m.Setting, m.Target, m.Current, m.Applied, read));
+            }
             var chev = new ContentControl { Content = Icons.Get(open ? "chevronDown" : "chevronRight", 14, Theme.Muted), Focusable = false };
-            var head = U.Split(U.Row(8, chev, U.Txt(gtitle, 13.5, Theme.Text, FontWeights.SemiBold)),
-                U.Txt(L.T("bios.sectionCount", ("n", items.Count), ("applied", applied)), 12, Theme.Muted));
-            var headBox = new Border { Child = head, Padding = new Thickness(4, 10, 4, 10), Background = Theme.Transparent, Cursor = System.Windows.Input.Cursors.Hand, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0) };
+            var count = read
+                ? L.T("bios.sectionCount", ("n", items.Count), ("applied", items.Count(m => m.Applied)))
+                : L.T("bios.sectionFree", ("n", items.Count), ("free", free));
+            var head = U.Split(U.Row(12, Fx.GlowTile(BiosIcon(gid), 30, free > 0), U.Txt(gtitle, Theme.FsSection, Theme.Text, FontWeights.SemiBold), U.Txt(count, Theme.FsSmall, Theme.Muted)), chev);
+            var headBox = new Border { Child = head, Padding = new Thickness(14, 10, 14, 10), Background = Theme.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
             headBox.MouseLeftButtonUp += (_, _) =>
             {
                 var nowOpen = rows.Visibility != Visibility.Visible;
@@ -145,32 +158,57 @@ public sealed class BiosPage : PageBase
                 chev.Content = Icons.Get(nowOpen ? "chevronDown" : "chevronRight", 14, Theme.Muted);
                 if (nowOpen) _open.Add(gid); else _open.Remove(gid);
             };
-            body.Children.Add(headBox);
-            body.Children.Add(rows);
+            var box = Fx.Lift(new Border { Background = Theme.CardBg, BorderBrush = Theme.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = U.Col(0, headBox, rows), Margin = new Thickness(0, 10, 0, 0) });
+            col.Children.Add(box);
         }
-        if (_onlyAvailable && available == 0) body.Children.Add(U.Empty("bios", L.T("bios.noneAvailable")));
-        return U.Card(L.T("bios.tweaksTitle"), "zap", body, applyRec);
+        if (onlyAvail && available == 0) col.Children.Add(U.Box(U.Empty("bios", L.T("bios.noneAvailable"))));
+        return col;
     }
 
-    UIElement TweakRow(BiosTweak tw, BiosSetting? setting, BiosOption? target, BiosOption? current, bool applied)
+    static string BiosIcon(string g) => g switch
+    {
+        "cpu-power" => "power", "cpu-features" or "amd" or "intel" => "cpu", "memory" => "ram", "pcie" => "gpu", "storage" => "storage",
+        "usb" => "mouse", "devices" => "sliders", "boot" => "rocket", "virtualization" => "layers", "clocks" => "clock", "debug" => "code", _ => "bios",
+    };
+
+    UIElement TweakRow(BiosTweak tw, BiosSetting? setting, BiosOption? target, BiosOption? current, bool applied, bool read)
     {
         var locked = !State.Can(tw.Tier);
-        var title = U.Row(7, U.Txt(L.Loc(tw.Title), 13, Theme.Text, FontWeights.SemiBold), tw.Recommended ? U.Chip(L.T("tweak.recommended"), "star") : null);
-        var text = U.Col(3, title, U.Txt(L.Loc(tw.Description), 12.5, Theme.Muted, wrap: true), U.Txt(L.T("tweak.consequences") + ": " + L.Loc(tw.Consequences), 12, Theme.Muted, wrap: true),
-            setting != null && !locked ? U.Mono($"{setting.Question}: {current?.Label} -> {target?.Label}", 11.5, Theme.Text2) : null);
+        var g = new Grid { MinHeight = 50 };
+        foreach (var w in new[] { new GridLength(22), new GridLength(1, GridUnitType.Star), new GridLength(44), new GridLength(170) })
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 7, Height = 7, Fill = applied ? Theme.White : Theme.Transparent, Stroke = applied ? null : Theme.Dim, StrokeThickness = 1.2,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+        };
+        if (applied) dot.Effect = Fx.Glow(8, 0.9);
+        g.Children.Add(dot);
+        var name = U.Row(8, U.Txt(L.Loc(tw.Title), Theme.FsBody, locked ? Theme.Text2 : Theme.Text, FontWeights.Medium),
+            tw.Recommended ? new Border { BorderBrush = Theme.EdgeHover, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Child = U.Txt(L.T("tweak.recommended"), 10.5, Theme.Text, FontWeights.Medium) } : null);
+        var desc = U.Txt(L.Loc(tw.Description), Theme.FsSmall, Theme.Muted);
+        desc.ToolTip = L.Loc(tw.Description) + "\n\n" + L.T("tweak.consequences") + ": " + L.Loc(tw.Consequences);
+        var text = U.Col(2, name, desc, setting != null && !locked ? U.Mono($"{setting.Question}: {current?.Label} → {target?.Label}", 11, Theme.Text2) : null);
+        text.Margin = new Thickness(4, 9, 16, 9);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        if (locked) text.Opacity = 0.75;
+        Grid.SetColumn(text, 1); g.Children.Add(text);
+        var role = locked ? U.LockBadge(tw.Tier) : tw.Tier != Tier.Member ? U.TierBadge(tw.Tier, true) : null;
+        if (role != null) { role.HorizontalAlignment = HorizontalAlignment.Center; role.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(role, 2); g.Children.Add(role); }
         UIElement side;
-        if (locked) side = U.LockBadge(tw.Tier);
-        else if (setting == null) side = U.StatusPill(TweakStatus.Unavailable);
+        if (locked) side = U.Txt(L.T("bios.lockedFor", ("role", L.Tier(tw.Tier))), Theme.FsSmall, Theme.Muted);
+        else if (!read) side = U.Txt(L.T("bios.notRead"), Theme.FsSmall, Theme.Muted);
+        else if (setting == null) side = U.Txt(L.T("status.unavailable"), Theme.FsSmall, Theme.Muted);
+        else if (applied) side = U.Txt(L.T("status.applied"), Theme.FsSmall, Theme.Text);
         else
         {
-            var b = new Btn(L.T("tweak.apply")) { Busy = _applying, Visibility = applied ? Visibility.Collapsed : Visibility.Visible };
+            var b = new Btn(L.T("tweak.apply")) { Busy = _applying };
             b.Click += () => Apply(new() { new BiosChange(setting.Index, target!.Value) }, new() { $"{L.Loc(tw.Title)}: {target.Label}" });
-            side = U.Row(10, tw.Tier != Tier.Member ? U.TierBadge(tw.Tier, true) : null, U.StatusPill(applied ? TweakStatus.Applied : TweakStatus.NotApplied), b);
+            side = b;
         }
-        var row = U.Split(text, side);
-        row.Margin = new Thickness(26, 10, 4, 10);
-        if (locked) row.Opacity = 0.65;
-        return row;
+        if (side is FrameworkElement sf) { sf.HorizontalAlignment = HorizontalAlignment.Right; sf.VerticalAlignment = VerticalAlignment.Center; sf.Margin = new Thickness(0, 0, 14, 0); }
+        Grid.SetColumn(side, 3); g.Children.Add(side);
+        return g;
     }
 
     // ------------------------------------------------------------------ raw editor (developer)

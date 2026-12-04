@@ -605,5 +605,11 @@
  "cleanup.cat.memoryDump": "Vollständiger Speicherabzug",
  "cleanup.desc.memoryDump": "C:\\Windows\\MEMORY.DMP vom letzten Bluescreen, oft mehrere GB",
  "cleanup.cat.oldDrivers": "Alte Treiberpakete",
- "cleanup.desc.oldDrivers": "Ersetzte Treiberversionen im DriverStore. Genutzte Pakete werden nie entfernt. Wird beim Tiefenscan geprüft."
+ "cleanup.desc.oldDrivers": "Ersetzte Treiberversionen im DriverStore. Genutzte Pakete werden nie entfernt. Wird beim Tiefenscan geprüft.",
+ "bios.statTotal": "BIOS-Tweaks",
+ "bios.statUnlocked": "Für dich frei",
+ "bios.statBoard": "Auf diesem Board",
+ "bios.sectionFree": "{n} · {free} frei",
+ "bios.lockedFor": "{role}",
+ "bios.notRead": "BIOS erst auslesen"
 }
