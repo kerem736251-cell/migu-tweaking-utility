@@ -132,7 +132,7 @@ public sealed class HomePage : PageBase
             var num = U.Txt($"0{i + 1}", 12, Theme.Dim, FontWeights.SemiBold, font: Theme.Mono);
             var head = U.Split(Fx.GlowTile(d.Icon, 36, applied.Count > 0), num);
             var title = U.Txt(L.T($"goal.{d.Id}"), 16, Theme.White, FontWeights.SemiBold, font: Theme.Display);
-            var desc = new TextBlock { Text = L.T($"goal.{d.Id}.desc"), FontSize = Theme.FsSmall, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Height = 34 };
+            var desc = new TextBlock { Text = L.T($"goal.{d.Id}.desc"), FontSize = Theme.FsSmall, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, MinHeight = 51 };
             var tags = new WrapPanel();
             foreach (var tag in L.T($"goal.{d.Id}.tags").Split('|'))
             {
