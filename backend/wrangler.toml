@@ -18,7 +18,3 @@ CUSTOMER_TIER = "booster"
 
 # Secrets (never commit): npx wrangler secret put DISCORD_CLIENT_SECRET / DISCORD_BOT_TOKEN / SIGNING_KEY
 
-# Installers for the in-app updater (create once: npx wrangler r2 bucket create migu-releases)
-[[r2_buckets]]
-binding = "RELEASES"
-bucket_name = "migu-releases"

@@ -199,9 +199,11 @@ async function route(req: Request, env: Env): Promise<Response> {
 
   if (p === '/v1/app/latest') {
     // The current release is stored in KV by scripts/release.ps1, so shipping a new version needs no Worker deploy.
-    const stored = await env.SESSIONS.get<{ version: string; file: string; sha256: string; releaseDate: string; notes?: { en: string; de: string } }>('release:latest', 'json');
-    const rel = stored && env.RELEASES
-      ? { version: stored.version, url: `${url.origin}/v1/app/download/${stored.file}`, sha256: stored.sha256, releaseDate: stored.releaseDate, notes: stored.notes ?? appRelease.notes }
+    const stored = await env.SESSIONS.get<{ version: string; url?: string; file?: string; sha256: string; releaseDate: string; notes?: { en: string; de: string } }>('release:latest', 'json');
+    // A release points either at a public download (GitHub Releases) or at an installer in the optional R2 bucket.
+    const dlUrl = stored?.url?.startsWith('https://') ? stored.url : stored?.file && env.RELEASES ? `${url.origin}/v1/app/download/${stored.file}` : null;
+    const rel = stored && dlUrl
+      ? { version: stored.version, url: dlUrl, sha256: stored.sha256, releaseDate: stored.releaseDate, notes: stored.notes ?? appRelease.notes }
       : appRelease;
     return sign(env, { ...rel, expiresAt: Date.now() + 3600_000 });
   }
