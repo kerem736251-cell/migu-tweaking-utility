@@ -37,7 +37,7 @@ public static class Updater
         try
         {
             var rel = await Api.FetchLatestRelease();
-            if (!IsNewer(rel.Version, AppConfig.Version) || string.IsNullOrEmpty(rel.Url) || string.IsNullOrEmpty(rel.Sha256))
+            if (!IsNewer(rel.Version, AppConfig.FullVersion) || string.IsNullOrEmpty(rel.Url) || string.IsNullOrEmpty(rel.Sha256))
             {
                 Emit(new UpdateState(UpdateStatus.NotAvailable));
                 return State;

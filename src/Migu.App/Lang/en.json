@@ -635,5 +635,6 @@
  "goal.revert": "Undo everything for this goal",
  "goal.confirm": "{name}: apply {n} tweaks?",
  "goal.revertConfirm": "{name}: undo {n} tweaks?",
- "tier.owner": "Owner"
+ "tier.owner": "Owner",
+ "boot.updates.installing": "Installing version {v} …"
 }

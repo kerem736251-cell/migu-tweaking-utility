@@ -206,7 +206,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     return sign(env, { ...rel, expiresAt: Date.now() + 3600_000 });
   }
 
-  const dl = /^\/v1\/app\/download\/(MiguTweakingUtility-Setup-\d+\.\d+\.\d+\.exe)$/.exec(p);
+  const dl = /^\/v1\/app\/download\/(MiguTweakingUtility-Setup-\d+\.\d+\.\d+(?:\.\d+)?\.exe)$/.exec(p);
   if (dl) {
     const obj = env.RELEASES ? await env.RELEASES.get(dl[1]) : null;
     if (!obj) return fail(404, 'NOT_FOUND', 'Installer not found.');

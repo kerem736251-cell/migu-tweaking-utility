@@ -15,4 +15,15 @@ public static class AppConfig
     public static readonly int[] LoopbackPorts = { 53682, 53683, 53684 };
 
     public static string Version => typeof(AppConfig).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "1.0.0";
+
+    /// <summary>Release build number (0 for local builds). Releases are compared as Version.Build, e.g. 1.0.0.57.</summary>
+    public static int Build => Math.Max(0, typeof(AppConfig).Assembly.GetName().Version?.Revision ?? 0);
+    public static string FullVersion => $"{Version}.{Build}";
+
+    /// <summary>"1.0.0.57" shown as "1.0.0 (Build 57)".</summary>
+    public static string Display(string? v)
+    {
+        var p = (v ?? "").TrimStart('v').Split('.');
+        return p.Length >= 4 ? $"{string.Join('.', p.Take(3))} (Build {p[3]})" : v ?? "";
+    }
 }

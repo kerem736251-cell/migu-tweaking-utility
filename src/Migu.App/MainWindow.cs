@@ -77,7 +77,7 @@ public sealed class MainWindow : Window
         };
         Updater.Changed += u => Dispatcher.BeginInvoke(() =>
         {
-            if (u.Status == UpdateStatus.Downloaded) Overlay.Toast(ToastKind.Info, L.T("update.downloaded", ("v", u.Version)), L.T("settings.installRestart"));
+            if (u.Status == UpdateStatus.Downloaded) Overlay.Toast(ToastKind.Info, L.T("update.downloaded", ("v", AppConfig.Display(u.Version))), L.T("settings.installRestart"));
         });
         _authTimer.Tick += async (_, _) => await Reverify();
         _updateTimer.Tick += async (_, _) => { if (SettingsStore.Current.AutoCheckUpdates) await Updater.Check(); };

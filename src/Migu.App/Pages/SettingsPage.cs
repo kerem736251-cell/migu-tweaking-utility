@@ -144,8 +144,8 @@ public sealed class SettingsPage : PageBase
             UpdateStatus.Checking => "checking", UpdateStatus.NotAvailable => "not_available", UpdateStatus.Available => "available",
             UpdateStatus.Downloading => "downloading", UpdateStatus.Downloaded => "downloaded", UpdateStatus.Error => "error", _ => "idle",
         };
-        var info = U.Col(4, U.Txt($"{L.T("settings.updateStatus")}: {L.T("update." + statusKey, ("v", u.Version), ("p", u.Percent))}", 13, Theme.Text, FontWeights.SemiBold),
-            U.Muted($"{L.T("settings.currentVersion", ("v", AppConfig.Version))} · {L.T("settings.libraryVersion", ("v", State.Catalog?.Version ?? "-"))}", 12, false),
+        var info = U.Col(4, U.Txt($"{L.T("settings.updateStatus")}: {L.T("update." + statusKey, ("v", AppConfig.Display(u.Version)), ("p", u.Percent))}", 13, Theme.Text, FontWeights.SemiBold),
+            U.Muted($"{L.T("settings.currentVersion", ("v", AppConfig.Display(AppConfig.FullVersion)))} · {L.T("settings.libraryVersion", ("v", State.Catalog?.Version ?? "-"))}", 12, false),
             u.Status == UpdateStatus.Downloading ? new Progress(u.Percent / 100.0) { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) } : null,
             u.Status == UpdateStatus.Error && u.Message != null ? U.Txt(u.Message, 12, Theme.Err, wrap: true) : null);
         var check = new Btn(L.T("settings.checkNow"), "refresh", BtnKind.Ghost) { Busy = u.Status == UpdateStatus.Checking };

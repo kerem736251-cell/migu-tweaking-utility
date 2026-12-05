@@ -175,7 +175,7 @@ public sealed class StartupView : Grid
         }
         Progress(1);
 
-        // 2. Updates. Downloading may start on its own (setting); installing always needs a click.
+        // 2. Updates. A release build installs a newer build on its own; local builds (Build 0) only offer it.
         if (!online) Set(_upd, Mark.Info, L.T("boot.updates.skipped"));
         else if (!SettingsStore.Current.AutoCheckUpdates) Set(_upd, Mark.Info, L.T("boot.updates.off"));
         else
@@ -192,6 +192,7 @@ public sealed class StartupView : Grid
             await Beat();
             if (u.Status is UpdateStatus.Available or UpdateStatus.Downloading or UpdateStatus.Downloaded)
             {
+                if (AppConfig.Build > 0 && await AutoUpdate()) return null;
                 if (await AskUpdate()) return null;
             }
             else if (u.Status == UpdateStatus.Error) Set(_upd, Mark.Warn, L.T("boot.updates.failed"));
@@ -235,6 +236,30 @@ public sealed class StartupView : Grid
         return auth;
     }
 
+    /// <summary>Downloads, verifies and installs the update without asking; returns false (and the user can choose) if that fails.</summary>
+    async Task<bool> AutoUpdate()
+    {
+        var bar = new Progress(0, height: 4) { Width = 250, HorizontalAlignment = HorizontalAlignment.Left };
+        void OnChange(UpdateState s) => Dispatcher.BeginInvoke(() =>
+        {
+            bar.Value = s.Percent / 100.0;
+            Set(_upd, Mark.Running, L.T("boot.updates.downloading", ("v", AppConfig.Display(s.Version)), ("p", s.Percent)), bar);
+        });
+        Updater.Changed += OnChange;
+        try
+        {
+            if (Updater.State.Status != UpdateStatus.Downloaded) await Updater.Download();
+            if (Updater.State.Status != UpdateStatus.Downloaded) return false;
+            Set(_upd, Mark.Running, L.T("boot.updates.installing", ("v", AppConfig.Display(Updater.State.Version))));
+            await Task.Delay(900);
+            Updater.Install();
+            Application.Current.Shutdown();
+            return true;
+        }
+        catch (Exception e) { Log.Write(LogLevel.Warning, "update", "Automatic update failed", details: e.Message); return false; }
+        finally { Updater.Changed -= OnChange; }
+    }
+
     /// <summary>Shows the available update with progress; returns true when the installer was started.</summary>
     async Task<bool> AskUpdate()
     {
@@ -247,7 +272,7 @@ public sealed class StartupView : Grid
 
         void Show(UpdateState u)
         {
-            var v = u.Version ?? "";
+            var v = AppConfig.Display(u.Version);
             var text = u.Status switch
             {
                 UpdateStatus.Downloading => L.T("boot.updates.downloading", ("v", v), ("p", u.Percent)),
@@ -278,7 +303,7 @@ public sealed class StartupView : Grid
         var installed = await choice.Task;
         Updater.Changed -= OnChange;
         if (installed) { Application.Current.Shutdown(); return true; }
-        Set(_upd, Mark.Info, L.T("boot.updates.available", ("v", Updater.State.Version ?? "")));
+        Set(_upd, Mark.Info, L.T("boot.updates.available", ("v", AppConfig.Display(Updater.State.Version))));
         return false;
     }
 

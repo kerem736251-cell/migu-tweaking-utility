@@ -16,8 +16,6 @@
     <StartupObject>Migu.App.Program</StartupObject>
     <ApplicationIcon>Assets\migu.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Bump for every release; scripts/release.ps1 reads it. The in-app updater compares it with the published release. -->
-    <Version>1.1.0</Version>
     <Product>Migu Tweaking Utility</Product>
     <Company>Migu Tweaks</Company>
     <Copyright>(c) 2026 Migu Tweaks</Copyright>

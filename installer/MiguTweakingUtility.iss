@@ -4,7 +4,10 @@
 
 #define AppName "Migu Tweaking Utility"
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.0.0"
+#endif
+#ifndef AppBuild
+  #define AppBuild AppVersion + ".0"
 #endif
 #define AppExe "MiguTweakingUtility.exe"
 
@@ -18,7 +21,8 @@ DefaultDirName={autopf}\Migu Tweaking Utility
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=..\release
-OutputBaseFilename=MiguTweakingUtility-Setup-{#AppVersion}
+OutputBaseFilename=MiguTweakingUtility-Setup-{#AppBuild}
+VersionInfoVersion={#AppBuild}
 SetupIconFile=..\src\Migu.App\Assets\migu.ico
 UninstallDisplayIcon={app}\{#AppExe}
 ArchitecturesAllowed=x64compatible

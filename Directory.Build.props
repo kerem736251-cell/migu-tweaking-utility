@@ -1,6 +1,13 @@
 <Project>
+  <!--
+    The shown version stays 1.0.0. Every release gets a build number (scripts/release.ps1 passes the git commit count),
+    so installs are 1.0.0.<build> and the in-app updater installs any newer build. Local builds are 1.0.0.0.
+  -->
   <PropertyGroup>
+    <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.$(BuildNumber)</AssemblyVersion>
+    <FileVersion>1.0.0.$(BuildNumber)</FileVersion>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
