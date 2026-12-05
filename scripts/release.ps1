@@ -17,7 +17,9 @@ $build = [int](git rev-list --count HEAD)
 $full = "$version.$build"
 Write-Host "Releasing $full" -ForegroundColor Cyan
 
-# 1. Build
+# 1. Build (a running copy of the app locks its DLLs, so close it first)
+Get-Process MiguTweakingUtility -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Closing running app (PID $($_.Id))"; $_ | Stop-Process -Force }
+Start-Sleep -Milliseconds 500
 if (Test-Path publish) { Remove-Item publish -Recurse -Force }
 dotnet publish src\Migu.App -c Release -r win-x64 --self-contained true -o publish -p:BuildNumber=$build
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
