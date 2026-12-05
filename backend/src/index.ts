@@ -5,10 +5,11 @@ import { groups as baseGroups, tweaks as baseTweaks, presets as basePresets } fr
 import { extraGroups, extraTweaks, extraPresets } from './catalog/tweaks-extra';
 import { netAppGroups, netAppTweaks, netAppPresets } from './catalog/tweaks-net-apps';
 import { goalGroups, goalTweaks, goalPresets } from './catalog/tweaks-goals';
+import { fpsTweaks, fpsPresets } from './catalog/tweaks-fps';
 
 const groups = [...baseGroups, ...extraGroups, ...netAppGroups, ...goalGroups];
-const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks, ...goalTweaks];
-const presets = [...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets];
+const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks, ...goalTweaks, ...fpsTweaks];
+const presets = [...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets, ...fpsPresets];
 import { knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
 import { bios, biosGroups } from './catalog/bios';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';

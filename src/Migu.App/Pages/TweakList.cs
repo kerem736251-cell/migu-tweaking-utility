@@ -16,7 +16,9 @@ public sealed class TweakList : ContentControl
 {
     readonly string _category;
     readonly HashSet<string> _open = new();
-    string _q = "", _filter = "all";
+    string _q = "", _filter = "all", _app = "all";
+    /// <summary>App Tuner shows one tab per app (Discord, Chrome …) at the top instead of the status filters.</summary>
+    bool AppTabs => _category == "apps";
     readonly Region _filterBar;
 
     public TweakList(string category)
@@ -41,6 +43,7 @@ public sealed class TweakList : ContentControl
     {
         var all = State.Catalog?.Tweaks.Where(t => t.Category == _category).ToList() ?? new();
         string Label(string id, int n) => $"{L.T("filter." + id)}  {n}";
+        if (AppTabs) return AppBar(all);
         return new Segmented(new[]
         {
             ("all", Label("all", all.Count)),
@@ -48,6 +51,38 @@ public sealed class TweakList : ContentControl
             ("rec", Label("rec", all.Count(t => t.Recommended))),
             ("locked", Label("locked", all.Count(t => t.Locked))),
         }, id => id == _filter, id => { _filter = id; Update(); }) { HorizontalAlignment = HorizontalAlignment.Left };
+    }
+
+    /// <summary>App Tuner: one card per app (icon, name, applied count) so you pick the app instead of scrolling.</summary>
+    UIElement AppBar(List<Tweak> all)
+    {
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
+        var items = new List<(string Id, string Name, string Icon, List<Tweak> Tweaks)> { ("all", L.T("filter.all"), "sliders", all) };
+        foreach (var g in State.Catalog?.Groups.Where(g => g.Category == _category) ?? Enumerable.Empty<TweakGroup>())
+        {
+            var ts = all.Where(t => t.Group == g.Id).ToList();
+            if (ts.Count > 0) items.Add((g.Id, L.Loc(g.Title), Fx.GroupIcon(g.Id), ts));
+        }
+        foreach (var (id, name, icon, ts) in items)
+        {
+            var on = id == _app;
+            var applied = ts.Count(t => State.StatusOf(t) == TweakStatus.Applied);
+            var text = U.Col(1, U.Txt(name, Theme.FsBody, on ? Theme.White : Theme.Text, FontWeights.SemiBold),
+                U.Txt($"{applied} / {ts.Count}", Theme.FsSmall, Theme.Muted));
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10, 8, 16, 8),
+                Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, MinWidth = 130,
+                Background = on ? Fx.HeroBg() : Theme.Bg2, BorderBrush = on ? Fx.HeroEdge() : Theme.Line2,
+                Child = U.Row(10, Fx.GlowTile(icon, 30, on), text),
+            };
+            if (on) card.Effect = Fx.Glow(16, 0.25);
+            card.MouseEnter += (_, _) => { if (!on) card.Background = Theme.Surface2; };
+            card.MouseLeave += (_, _) => { if (!on) card.Background = Theme.Bg2; };
+            card.MouseLeftButtonUp += (_, _) => { _app = id; Update(); };
+            bar.Children.Add(card);
+        }
+        return bar;
     }
 
     bool Keep(Tweak t) =>
@@ -69,13 +104,14 @@ public sealed class TweakList : ContentControl
 
         var all = cat.Tweaks.Where(t => t.Category == _category).ToList();
         if (all.Count == 0) return U.Box(U.Empty("sliders", L.T("tweak.noneYet"), L.T("tweak.noneYetBody")));
-        var plain = _q.Length == 0 && _filter == "all";
+        var plain = _q.Length == 0 && _filter == "all" && _app == "all";
         if (plain) Add(Summary(all));
         var presets = cat.Presets.Where(p => p.Category == _category).ToList();
         if (presets.Count > 0 && plain) Add(Presets(presets), 16);
         var any = false;
         foreach (var g in cat.Groups.Where(g => g.Category == _category))
         {
+            if (_app != "all" && g.Id != _app) continue;
             var tweaks = all.Where(t => t.Group == g.Id && Keep(t)).ToList();
             if (tweaks.Count == 0) continue;
             any = true;

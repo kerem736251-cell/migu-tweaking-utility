@@ -21,7 +21,7 @@ const BRAVE = 'HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave';
  * Sets an advanced driver property (by registry keyword, e.g. *InterruptModeration) on every physical adapter that
  * has it. The previous value per adapter is saved and restored on revert. Adapters reset for a second.
  */
-function adapterProp(key: string, keywords: string[], value: string): PsAction {
+export function adapterProp(key: string, keywords: string[], value: string): PsAction {
   const kw = keywords.map((k) => `'${k}'`).join(',');
   const find = `$props = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object { Get-NetAdapterAdvancedProperty -Name $_.Name -AllProperties -ErrorAction SilentlyContinue | Where-Object { @(${kw}) -contains $_.RegistryKeyword } }`;
   return ps(true,
@@ -103,7 +103,7 @@ export const netAppTweaks: Tweak[] = [
       "(Get-NetTCPSetting -SettingName Internet -ErrorAction SilentlyContinue).CongestionProvider -eq 'BBR2'")],
   },
   {
-    id: 'net.dscp-games', category: 'network', group: 'net-bufferbloat', tier: 'vip', risk: 'low', requiresRestart: 'none',
+    id: 'net.dscp-games', category: 'network', group: 'net-bufferbloat', tier: 'booster', risk: 'low', requiresRestart: 'none',
     title: L('Priority tag for game traffic (DSCP 46)', 'Prioritäts-Markierung für Spieltraffic (DSCP 46)'),
     description: L('Marks packets of popular games as real-time traffic. Routers with QoS / SQM send them ahead of downloads.', 'Markiert Pakete beliebter Spiele als Echtzeitverkehr. Router mit QoS/SQM senden sie vor Downloads.'),
     consequences: L('Only helps if your router honors DSCP (most gaming routers, OpenWrt, pfSense). No effect otherwise.', 'Hilft nur, wenn dein Router DSCP beachtet (die meisten Gaming-Router, OpenWrt, pfSense). Sonst ohne Wirkung.'),

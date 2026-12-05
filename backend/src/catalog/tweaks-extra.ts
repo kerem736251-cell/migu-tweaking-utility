@@ -449,7 +449,7 @@ export const extraTweaks: Tweak[] = [
     actions: [dw('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization', 'NoLockScreen', 1, 'delete')],
   },
   {
-    id: 'os.uac-quiet', category: 'windows', group: 'customos', tier: 'vip', risk: 'high', requiresRestart: 'none',
+    id: 'os.uac-quiet', category: 'windows', group: 'customos', tier: 'developer', risk: 'high', requiresRestart: 'none',
     title: L('No admin prompts (UAC silent)', 'Keine Admin-Abfragen (UAC still)'),
     description: L('Administrators are no longer asked for confirmation; UAC itself stays on, so Store apps keep working.', 'Administratoren werden nicht mehr gefragt; UAC selbst bleibt an, damit Store-Apps weiter funktionieren.'),
     consequences: L('Any program you start can make system changes without asking. Not recommended for shared PCs.', 'Jedes gestartete Programm kann ohne Nachfrage Systemänderungen machen. Nicht für gemeinsam genutzte PCs.'),
@@ -623,7 +623,7 @@ export const extraTweaks: Tweak[] = [
 export const extraPresets: Preset[] = [
   { id: 'preset.network', category: 'windows', tier: 'booster', title: L('Low-latency network', 'Netzwerk mit niedriger Latenz'), description: L('Nagle off, adapters always awake, no P2P update uploads.', 'Nagle aus, Adapter immer wach, keine P2P-Update-Uploads.'),
     tweakIds: ['net.nagle', 'net.adapter-power', 'upd.p2p', 'cpu.usb-suspend'] },
-  { id: 'preset.fps', category: 'windows', tier: 'vip', title: L('Max FPS', 'Maximale FPS'), description: L('Cores unparked, aggressive boost, global timer resolution and kernel in RAM.', 'Kerne aktiv, aggressiver Boost, globale Timer-Auflösung und Kernel im RAM.'),
+  { id: 'preset.fps', category: 'windows', tier: 'booster', title: L('Max FPS', 'Maximale FPS'), description: L('Cores unparked, aggressive boost, global timer resolution and kernel in RAM.', 'Kerne aktiv, aggressiver Boost, globale Timer-Auflösung und Kernel im RAM.'),
     tweakIds: ['cpu.core-parking', 'cpu.boost-aggressive', 'cpu.pcie-aspm', 'cpu.usb-suspend', 'mem.timer-resolution', 'mem.paging-executive', 'mem.fth', 'resp.power-throttling', 'gaming.gamemode', 'gaming.dvr'] },
   { id: 'preset.no-nags', category: 'debloat', tier: 'member', title: L('No nags', 'Keine Nervereien'), description: L('Removes ads, suggestions, setup reminders and forced restarts.', 'Entfernt Werbung, Vorschläge, Einrichtungs-Erinnerungen und Zwangsneustarts.'),
     tweakIds: ['ads.start-suggestions', 'ads.tips', 'ads.settings-suggestions', 'ads.welcome', 'ads.explorer-sync', 'ads.notification-suggestions', 'edge.shopping', 'edge.newtab', 'upd.no-auto-restart', 'upd.drivers'] },

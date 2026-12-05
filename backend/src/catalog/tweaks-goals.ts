@@ -43,7 +43,7 @@ export const goalTweaks: Tweak[] = [
     actions: [power('power.sleep-never', 'SUB_SLEEP', 'STANDBYIDLE', 0)],
   },
   {
-    id: 'power.epp', category: 'windows', group: 'powersave', tier: 'booster', risk: 'low', requiresRestart: 'none', recommended: true,
+    id: 'power.epp', category: 'windows', group: 'powersave', tier: 'member', risk: 'low', requiresRestart: 'none', recommended: true,
     title: L('Energy preference: performance', 'Energiepräferenz: Leistung'),
     description: L('Tells modern Intel and AMD CPUs (Speed Shift / CPPC) to favour clocks over power saving.', 'Sagt modernen Intel- und AMD-CPUs (Speed Shift / CPPC), Takt vor Stromsparen zu bevorzugen.'),
     consequences: L('Higher clocks under light load, a bit more heat. Older CPUs ignore it.', 'Höhere Takte bei leichter Last, etwas mehr Wärme. Ältere CPUs ignorieren es.'),

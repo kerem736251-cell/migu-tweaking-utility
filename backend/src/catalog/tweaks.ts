@@ -432,7 +432,7 @@ export const tweaks: Tweak[] = [
       "(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled -eq 0")],
   },
   {
-    id: 'resp.power-throttling', category: 'windows', group: 'responsiveness', tier: 'booster', risk: 'low', requiresRestart: 'reboot',
+    id: 'resp.power-throttling', category: 'windows', group: 'responsiveness', tier: 'member', risk: 'low', requiresRestart: 'reboot',
     title: L('Disable power throttling', 'Energiedrosselung deaktivieren'),
     description: L('Background processes are no longer forced onto efficiency mode.', 'Hintergrundprozesse werden nicht mehr in den Effizienzmodus gezwungen.'),
     consequences: L('Higher power use on laptops; shorter battery life.', 'Höherer Stromverbrauch bei Laptops; kürzere Akkulaufzeit.'),
@@ -446,14 +446,14 @@ export const tweaks: Tweak[] = [
     actions: [sz(DESKTOP, 'HungAppTimeout', '2000', 'delete'), sz(DESKTOP, 'WaitToKillAppTimeout', '2000', 'delete')],
   },
   {
-    id: 'resp.mmcss', category: 'windows', group: 'responsiveness', tier: 'booster', risk: 'low', requiresRestart: 'reboot',
+    id: 'resp.mmcss', category: 'windows', group: 'responsiveness', tier: 'member', risk: 'low', requiresRestart: 'reboot',
     title: L('Prioritize foreground multimedia (MMCSS)', 'Vordergrund-Multimedia priorisieren (MMCSS)'),
     description: L('Reserves less CPU for background tasks (10 % instead of 20 %) and removes the network throttling limit for multimedia.', 'Reserviert weniger CPU für Hintergrundaufgaben (10 % statt 20 %) und entfernt die Netzwerkdrosselung für Multimedia.'),
     consequences: L('Background tasks get slightly less CPU while games or media run.', 'Hintergrundaufgaben erhalten etwas weniger CPU, während Spiele oder Medien laufen.'),
     actions: [dw(MMCSS, 'SystemResponsiveness', 10, 20), dw(MMCSS, 'NetworkThrottlingIndex', 0xffffffff, 10)],
   },
   {
-    id: 'resp.games-priority', category: 'windows', group: 'responsiveness', tier: 'vip', risk: 'low', requiresRestart: 'reboot',
+    id: 'resp.games-priority', category: 'windows', group: 'responsiveness', tier: 'booster', risk: 'low', requiresRestart: 'reboot',
     title: L('High scheduling priority for games', 'Hohe Scheduling-Priorität für Spiele'),
     description: L('Raises the MMCSS "Games" task priority so games registered with MMCSS get CPU and I/O first.', 'Erhöht die MMCSS-Priorität „Games“, damit registrierte Spiele zuerst CPU und I/O erhalten.'),
     consequences: L('Other multimedia tasks may get slightly less priority while gaming.', 'Andere Multimedia-Aufgaben erhalten beim Spielen evtl. etwas weniger Priorität.'),
@@ -470,7 +470,7 @@ export const tweaks: Tweak[] = [
     actions: [dw('HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl', 'Win32PrioritySeparation', 0x26, 2)],
   },
   {
-    id: 'resp.ultimate-plan', category: 'windows', group: 'responsiveness', tier: 'vip', risk: 'medium', requiresRestart: 'none',
+    id: 'resp.ultimate-plan', category: 'windows', group: 'responsiveness', tier: 'booster', risk: 'medium', requiresRestart: 'none',
     title: L('Ultimate Performance power plan', 'Energiesparplan „Ultimative Leistung“'),
     description: L('Adds and activates the hidden Ultimate Performance plan, which removes power-saving latency.', 'Fügt den versteckten Plan „Ultimative Leistung“ hinzu und aktiviert ihn – ohne Energiespar-Latenzen.'),
     consequences: L('Noticeably higher idle power use and temperatures. Reverting switches back to Balanced.', 'Deutlich höherer Leerlaufverbrauch und höhere Temperaturen. Zurücksetzen wechselt auf „Ausbalanciert“.'),
@@ -598,7 +598,7 @@ export const tweaks: Tweak[] = [
     actions: [nv(0x1057eb71, 1, 5)],
   },
   {
-    id: 'nv.low-latency', category: 'gpu', group: 'nvdriver', tier: 'vip', risk: 'low', requiresRestart: 'none', recommended: true,
+    id: 'nv.low-latency', category: 'gpu', group: 'nvdriver', tier: 'booster', risk: 'low', requiresRestart: 'none', recommended: true,
     title: L('Low Latency Mode: On', 'Modus für niedrige Latenz: Ein'),
     description: L('Limits the render queue to 1 frame (Maximum pre-rendered frames = 1) to reduce input lag in CPU-bound games.', 'Begrenzt die Render-Warteschlange auf 1 Frame (max. vorgerenderte Frames = 1) für weniger Eingabeverzögerung in CPU-limitierten Spielen.'),
     consequences: L('Can lower average FPS slightly. Games with NVIDIA Reflex ignore this setting.', 'Kann die durchschnittlichen FPS leicht senken. Spiele mit NVIDIA Reflex ignorieren diese Einstellung.'),
@@ -612,21 +612,21 @@ export const tweaks: Tweak[] = [
     actions: [nv(0x00ce2691, 0x14, 0)],
   },
   {
-    id: 'nv.shader-cache', category: 'gpu', group: 'nvdriver', tier: 'vip', risk: 'low', requiresRestart: 'none',
+    id: 'nv.shader-cache', category: 'gpu', group: 'nvdriver', tier: 'booster', risk: 'low', requiresRestart: 'none',
     title: L('Shader cache size: unlimited', 'Shader-Cache-Größe: unbegrenzt'),
     description: L('Stops the driver from evicting compiled shaders, reducing shader-compile stutter in large games.', 'Der Treiber verwirft kompilierte Shader nicht mehr – weniger Shader-Ruckler in großen Spielen.'),
     consequences: L('The shader cache can grow to several GB (clean it in CleanUP).', 'Der Shader-Cache kann mehrere GB groß werden (in CleanUP bereinigen).'),
     actions: [nv(0x00ac8497, 0xffffffff, 0x4000)],
   },
   {
-    id: 'nv.vsync-off', category: 'gpu', group: 'nvdriver', tier: 'vip', risk: 'low', requiresRestart: 'none',
+    id: 'nv.vsync-off', category: 'gpu', group: 'nvdriver', tier: 'booster', risk: 'low', requiresRestart: 'none',
     title: L('Vertical sync: force off', 'Vertikale Synchronisierung: erzwungen aus'),
     description: L('Disables V-Sync globally for the lowest latency.', 'Deaktiviert V-Sync global für die geringste Latenz.'),
     consequences: L('Screen tearing on displays without G-SYNC/FreeSync. With G-SYNC, many prefer V-Sync On in the driver.', 'Bildrisse auf Displays ohne G-SYNC/FreeSync. Mit G-SYNC bevorzugen viele V-Sync „Ein“ im Treiber.'),
     actions: [nv(0x00a879cf, 0x08416747, 0x60925292)],
   },
   {
-    id: 'nv.threaded-opt', category: 'gpu', group: 'nvdriver', tier: 'vip', risk: 'low', requiresRestart: 'none',
+    id: 'nv.threaded-opt', category: 'gpu', group: 'nvdriver', tier: 'booster', risk: 'low', requiresRestart: 'none',
     title: L('Threaded optimization: On', 'Threaded-Optimierung: Ein'),
     description: L('Forces multi-threaded driver optimization for OpenGL games instead of "Auto".', 'Erzwingt Multi-Thread-Treiberoptimierung für OpenGL-Spiele statt „Automatisch“.'),
     consequences: L('A few older OpenGL games may perform worse.', 'Einige ältere OpenGL-Spiele laufen evtl. schlechter.'),

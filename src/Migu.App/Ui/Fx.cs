@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -85,7 +85,9 @@ public static class Fx
         "nvdriver" => "gpu",
         "nvsystem" => "sliders",
         "discord" => "community",
-        "chrome" or "brave" => "globe",
+        "chrome" => "globe",
+        "brave" => "shield",
+        "launchers" => "rocket",
         "obs" => "monitor",
         "steam" => "play",
         "powersave" => "zap",
