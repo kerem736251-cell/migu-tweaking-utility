@@ -40,7 +40,11 @@ Write-Host "Installer: $path`nSHA-256:   $sha"
 
 # 3. Upload and announce (the bucket is created once; an existing bucket is fine)
 Set-Location backend
-npx.cmd wrangler r2 bucket create migu-releases 2>$null | Out-Null
+# wrangler writes progress to stderr; with 'Stop' Windows PowerShell would treat that as a failure, so rely on exit codes here.
+$ErrorActionPreference = 'Continue'
+$out = (& npx.cmd wrangler r2 bucket create migu-releases 2>&1 | Out-String)
+if ($out -match '10042|enable R2') { throw 'R2 is not enabled for this Cloudflare account. Open dash.cloudflare.com > R2 Object Storage, enable it once (free up to 10 GB), then run this script again.' }
+if ($LASTEXITCODE -ne 0 -and $out -notmatch 'already exists|10004') { Write-Host $out; throw 'Creating the R2 bucket failed' }
 npx.cmd wrangler r2 object put "migu-releases/$file" --file "$path" --content-type application/octet-stream --remote
 if ($LASTEXITCODE -ne 0) { throw 'Upload to R2 failed' }
 $manifest = @{ version = $full; file = $file; sha256 = $sha; releaseDate = (Get-Date -Format 'yyyy-MM-dd'); notes = @{ en = $Notes; de = $NotesDe } } | ConvertTo-Json -Compress
