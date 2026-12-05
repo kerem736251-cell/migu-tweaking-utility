@@ -3,7 +3,9 @@
 ; Then compile this script with Inno Setup 6 (ISCC.exe installer\MiguTweakingUtility.iss).
 
 #define AppName "Migu Tweaking Utility"
-#define AppVersion "1.0.0"
+#ifndef AppVersion
+  #define AppVersion "1.1.0"
+#endif
 #define AppExe "MiguTweakingUtility.exe"
 
 [Setup]

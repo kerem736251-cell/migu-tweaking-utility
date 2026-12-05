@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -19,6 +19,7 @@ public static class Roles
         Tier.Booster => Rgb(0xF4, 0x7F, 0xFF),   // Discord Nitro pink
         Tier.Vip => Rgb(0xF5, 0xC5, 0x42),       // gold
         Tier.Developer => Rgb(0x4E, 0xA8, 0xFF), // electric blue
+        Tier.Owner => Rgb(0xFF, 0x4D, 0x5E),     // crimson
         _ => Rgb(0xD9, 0xDE, 0xE5),              // silver
     };
 
@@ -49,6 +50,11 @@ public static class Roles
             case Tier.Developer:
                 c.Children.Add(Fill("M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3z", Grad(Rgb(0x8F, 0xD3, 0xFF), Rgb(0x4E, 0xA8, 0xFF), Rgb(0x2F, 0x5B, 0xF0))));
                 c.Children.Add(Stroke("M9.3 8.6 5.9 12l3.4 3.4 M14.7 8.6 18.1 12l-3.4 3.4 M13.1 7.4l-2.2 9.2", Colors.White, 1.9));
+                break;
+            case Tier.Owner:
+                // Five-point star on a crimson shield.
+                c.Children.Add(Fill("M12 2.2 20.2 5.2v6.1c0 5-3.4 8.9-8.2 10.5C7.2 20.2 3.8 16.3 3.8 11.3V5.2z", Grad(Rgb(0xFF, 0x9A, 0xA4), Rgb(0xFF, 0x4D, 0x5E), Rgb(0xB0, 0x12, 0x2C))));
+                c.Children.Add(Fill("M12 6.6l1.5 3.1 3.4.5-2.5 2.4.6 3.4L12 14.4l-3 1.6.6-3.4-2.5-2.4 3.4-.5z", new SolidColorBrush(Colors.White)));
                 break;
             default:
                 // Scalloped seal with a check, like a verified badge.

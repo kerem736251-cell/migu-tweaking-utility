@@ -19,6 +19,7 @@ export interface Env {
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
   GUILD_ID: string;
+  ROLE_OWNER?: string;
   ROLE_DEVELOPER: string;
   ROLE_VIP: string;
   ROLE_CUSTOMER: string;
@@ -27,6 +28,8 @@ export interface Env {
   CUSTOMER_TIER?: string;
   /** ECDSA P-256 private key, PKCS#8 DER base64 (generate with `npm run keygen`). */
   SIGNING_KEY: string;
+  /** R2 bucket with the installers (optional; without it no update download is offered). */
+  RELEASES?: R2Bucket;
 }
 
 const CATALOG_VERSION = '2026.12.04-3';
@@ -88,9 +91,12 @@ async function getMember(env: Env, userId: string): Promise<Member> {
   return member;
 }
 
+/** The owner gets every right of a Developer; the separate flag only changes how the role is shown. */
+const isOwner = (env: Env, m: Member) => !!m && !!env.ROLE_OWNER && m.roles.includes(env.ROLE_OWNER);
+
 function tierOf(env: Env, m: NonNullable<Member>): Tier {
   const has = (id?: string) => !!id && m.roles.includes(id);
-  if (has(env.ROLE_DEVELOPER)) return 'developer';
+  if (has(env.ROLE_OWNER) || has(env.ROLE_DEVELOPER)) return 'developer';
   if (has(env.ROLE_VIP)) return 'vip';
   if (has(env.ROLE_CUSTOMER)) return (RANK.includes(env.CUSTOMER_TIER as Tier) ? env.CUSTOMER_TIER : 'booster') as Tier;
   if (has(env.ROLE_BOOSTER) || m.premium_since) return 'booster';
@@ -166,7 +172,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (!s) return fail(401, 'INVALID_SESSION', 'Session expired. Please sign in again.');
     const m = await getMember(env, s.user.id);
     const tier = m ? tierOf(env, m) : 'member';
-    return sign(env, { userId: s.user.id, user: s.user, isMember: !!m, tier, roles: m ? [tier] : [], expiresAt: Date.now() + 15 * 60_000 });
+    return sign(env, { userId: s.user.id, user: s.user, isMember: !!m, tier, owner: isOwner(env, m), roles: m ? [isOwner(env, m) ? 'owner' : tier] : [], expiresAt: Date.now() + 15 * 60_000 });
   }
 
   if (p === '/v1/catalog') {
@@ -191,7 +197,21 @@ async function route(req: Request, env: Env): Promise<Response> {
     return sign(env, { userId: s.user.id, drivers: list, expiresAt: Date.now() + 3600_000 });
   }
 
-  if (p === '/v1/app/latest') return sign(env, { ...appRelease, expiresAt: Date.now() + 86400_000 });
+  if (p === '/v1/app/latest') {
+    // The current release is stored in KV by scripts/release.ps1, so shipping a new version needs no Worker deploy.
+    const stored = await env.SESSIONS.get<{ version: string; file: string; sha256: string; releaseDate: string; notes?: { en: string; de: string } }>('release:latest', 'json');
+    const rel = stored && env.RELEASES
+      ? { version: stored.version, url: `${url.origin}/v1/app/download/${stored.file}`, sha256: stored.sha256, releaseDate: stored.releaseDate, notes: stored.notes ?? appRelease.notes }
+      : appRelease;
+    return sign(env, { ...rel, expiresAt: Date.now() + 3600_000 });
+  }
+
+  const dl = /^\/v1\/app\/download\/(MiguTweakingUtility-Setup-\d+\.\d+\.\d+\.exe)$/.exec(p);
+  if (dl) {
+    const obj = env.RELEASES ? await env.RELEASES.get(dl[1]) : null;
+    if (!obj) return fail(404, 'NOT_FOUND', 'Installer not found.');
+    return new Response(obj.body, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(obj.size), 'Content-Disposition': `attachment; filename="${dl[1]}"`, 'Cache-Control': 'public, max-age=86400' } });
+  }
 
   if (p === '/v1/content') return sign(env, { announcements, changelog, expiresAt: Date.now() + 7 * 86400_000 });
 

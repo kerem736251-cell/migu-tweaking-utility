@@ -634,5 +634,6 @@
  "goal.done": "All set",
  "goal.revert": "Undo everything for this goal",
  "goal.confirm": "{name}: apply {n} tweaks?",
- "goal.revertConfirm": "{name}: undo {n} tweaks?"
+ "goal.revertConfirm": "{name}: undo {n} tweaks?",
+ "tier.owner": "Owner"
 }

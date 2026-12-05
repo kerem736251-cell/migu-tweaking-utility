@@ -126,7 +126,7 @@ public static class U
         };
     }
 
-    public static string TierIcon(Tier t) => t switch { Tier.Member => "member", Tier.Booster => "boost", Tier.Vip => "crown", _ => "code" };
+    public static string TierIcon(Tier t) => t switch { Tier.Member => "member", Tier.Booster => "boost", Tier.Vip => "crown", Tier.Owner => "star", _ => "code" };
 
     public static Border TierBadge(Tier t, bool compact = false) => Roles.Badge(t, compact);
 

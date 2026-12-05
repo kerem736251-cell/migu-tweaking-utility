@@ -9,6 +9,7 @@ id = "4cc6ca123ce445e7b3a83041129e8ed5"   # created by: npx wrangler kv namespac
 [vars]
 DISCORD_CLIENT_ID = "1566104582239555856"
 GUILD_ID = "1546868196622082180"
+ROLE_OWNER = "1546910554223017994"
 ROLE_DEVELOPER = "1566102652394143925"
 ROLE_VIP = "1566122639976698016"
 ROLE_CUSTOMER = "1561396730233102396"
@@ -16,3 +17,8 @@ ROLE_BOOSTER = "1547091828115898518"
 CUSTOMER_TIER = "booster"
 
 # Secrets (never commit): npx wrangler secret put DISCORD_CLIENT_SECRET / DISCORD_BOT_TOKEN / SIGNING_KEY
+
+# Installers for the in-app updater (create once: npx wrangler r2 bucket create migu-releases)
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "migu-releases"

@@ -1,0 +1,44 @@
+# Builds the installer for the version in src\Migu.App\Migu.App.csproj and publishes it for the in-app updater.
+# Every installed copy sees the new version at its next start (or via Settings > Check for updates), downloads it,
+# checks the SHA-256 and installs it silently.
+#
+# Needs: .NET 8 SDK, Inno Setup 6, Node.js, and a Cloudflare login (npx wrangler login).
+# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 [-Notes "What changed"] [-NotesDe "Was neu ist"]
+param([string]$Notes = "Improvements and new tweaks.", [string]$NotesDe = "Verbesserungen und neue Tweaks.")
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+Set-Location $root
+
+[xml]$proj = Get-Content 'src\Migu.App\Migu.App.csproj'
+$version = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+if (-not $version) { throw 'No <Version> in Migu.App.csproj' }
+Write-Host "Releasing $version" -ForegroundColor Cyan
+
+# 1. Build
+if (Test-Path publish) { Remove-Item publish -Recurse -Force }
+dotnet publish src\Migu.App -c Release -r win-x64 --self-contained true -o publish
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+
+# 2. Installer
+$iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found' }
+& $iscc "/DAppVersion=$version" installer\MiguTweakingUtility.iss
+if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+$file = "MiguTweakingUtility-Setup-$version.exe"
+$path = Join-Path $root "release\$file"
+$sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Host "Installer: $path`nSHA-256:   $sha"
+
+# 3. Upload and announce (the bucket is created once; an existing bucket is fine)
+Set-Location backend
+npx.cmd wrangler r2 bucket create migu-releases 2>$null | Out-Null
+npx.cmd wrangler r2 object put "migu-releases/$file" --file "$path" --content-type application/octet-stream --remote
+if ($LASTEXITCODE -ne 0) { throw 'Upload to R2 failed' }
+$manifest = @{ version = $version; file = $file; sha256 = $sha; releaseDate = (Get-Date -Format 'yyyy-MM-dd'); notes = @{ en = $Notes; de = $NotesDe } } | ConvertTo-Json -Compress
+$tmp = New-TemporaryFile
+[IO.File]::WriteAllText($tmp, $manifest)
+npx.cmd wrangler kv key put --binding SESSIONS release:latest --path "$tmp" --remote
+if ($LASTEXITCODE -ne 0) { throw 'Writing release:latest failed' }
+Remove-Item $tmp
+Set-Location $root
+Write-Host "Done. Check: https://migu-backend.kerem736251.workers.dev/v1/app/latest" -ForegroundColor Green

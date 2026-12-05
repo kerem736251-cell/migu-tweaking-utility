@@ -106,12 +106,12 @@ public static class Api
         return text;
     }
 
-    sealed class MePayload { public string UserId { get; set; } = ""; public DiscordUser User { get; set; } = new(); public bool IsMember { get; set; } public Tier Tier { get; set; } }
+    sealed class MePayload { public string UserId { get; set; } = ""; public DiscordUser User { get; set; } = new(); public bool IsMember { get; set; } public Tier Tier { get; set; } public bool Owner { get; set; } }
 
     public static async Task<Session> FetchMe()
     {
         var me = Verify<MePayload>(await Call("/v1/me"));
-        Session = new Session { User = me.User, IsMember = me.IsMember, Tier = me.Tier, VerifiedAt = DateTime.Now };
+        Session = new Session { User = me.User, IsMember = me.IsMember, Tier = me.Owner && me.Tier == Tier.Developer ? Tier.Owner : me.Tier, VerifiedAt = DateTime.Now };
         return Session;
     }
 
