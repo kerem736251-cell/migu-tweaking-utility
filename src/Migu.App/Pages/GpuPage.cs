@@ -163,20 +163,11 @@ public sealed class GpuPage : PageBase
                     if (st is "download" or "extract" or "debloat")
                         A(new Btn(L.T("common.cancel"), "close", BtnKind.Ghost, () => { if (_cts.TryGetValue(e.Id, out var c)) c.Cancel(); }));
                 }
-                else if (_stage.TryGetValue(e.Id, out var stage))
-                {
-                    A(new Spinner(16));
-                    A(U.Muted(stage, 12, false));
-                }
                 else if (d.Installed) A(U.Chip(L.T("drivers.isInstalled"), "check", Theme.Text));
                 else
                 {
                     var rollback = Older(e.Version, _data.Current);
-<<<<<<< Updated upstream
                     A(new Btn(L.T(rollback ? "drivers.cleanRollback" : "drivers.cleanInstall"), "play", BtnKind.Primary, () => CleanInstall(d, rollback)) { Busy = _busy == e.Id, IsEnabled = _busy == null });
-=======
-                    A(new Btn(L.T(rollback ? "drivers.rollback" : "drivers.cleanInstall"), rollback ? "undo" : "download", BtnKind.Primary, () => CleanInstall(d, rollback)) { Busy = _busy == e.Id, IsEnabled = _busy == null || _busy == e.Id });
->>>>>>> Stashed changes
                     if (d.Downloaded) A(new Btn(null, "trash", BtnKind.Ghost, () => { Drivers.DeleteDownload(e.Id); Load(); }) { ToolTip = L.T("drivers.deleteDownload") });
                 }
 
@@ -195,7 +186,6 @@ public sealed class GpuPage : PageBase
             Content = col;
         }
 
-<<<<<<< Updated upstream
         /// <summary>
         /// Clean install in one go: download, extract and strip the bloat in the background, then only NVIDIA's
         /// progress window is shown while the driver installs.
@@ -217,42 +207,12 @@ public sealed class GpuPage : PageBase
                 _stage[id] = "install"; Render();
                 var r = await Drivers.Install(id);
                 if (r.Ok) Overlay.Toast(ToastKind.Success, L.T("drivers.installed", ("v", d.Entry.Version)), L.T("toast.needsReboot"));
-=======
-        /// <summary>One click: confirm, download (in the app), strip the bloat (invisible), then show only NVIDIA's setup.</summary>
-        async void CleanInstall(DriverRow d, bool rollback)
-        {
-            var e = d.Entry; var id = e.Id;
-            var body = Overlay.Bullets(new[] { L.T("drivers.cleanStep1"), L.T("drivers.cleanStep2"), L.T("drivers.cleanStep3"), L.T("drivers.installStep3") }, L.T("drivers.cleanBody"));
-            if (!await Overlay.Confirm(L.T(rollback ? "drivers.rollbackTitle" : "drivers.installTitle", ("v", e.Version)), body, L.T(rollback ? "drivers.rollback" : "drivers.cleanInstall"))) return;
-            var cts = new CancellationTokenSource();
-            _cts[id] = cts; _busy = id;
-            try
-            {
-                if (!d.Downloaded)
-                {
-                    _progress[id] = (0, e.SizeBytes ?? 0); Render();
-                    var last = DateTime.MinValue;
-                    var progress = new Progress<(long Got, long Total)>(p => { if (!_progress.ContainsKey(id)) return; _progress[id] = p; if ((DateTime.Now - last).TotalMilliseconds > 400) { last = DateTime.Now; Render(); } });
-                    await Drivers.Download(id, progress, cts.Token);
-                    _progress.Remove(id);
-                }
-                _stage[id] = L.T("drivers.stageClean"); Render();
-                await Drivers.Prepare(id, cts.Token);
-                _stage[id] = L.T("drivers.stageSetup"); Render();
-                var r = await Drivers.Install(id);
-                if (r.Ok) Overlay.Toast(ToastKind.Success, L.T("drivers.installed", ("v", e.Version)), L.T("toast.needsReboot"));
->>>>>>> Stashed changes
                 else Overlay.Toast(ToastKind.Warning, L.T("drivers.installUnconfirmed"), L.T("drivers.activeIs", ("v", r.Active ?? "?")));
                 await State.LoadSystem(true);
             }
             catch (OperationCanceledException) { }
-<<<<<<< Updated upstream
             catch (Exception e) { Overlay.Error(e, L.T("drivers.cleanFailed")); }
             finally { _stage.Remove(id); _progress.Remove(id); _cts.Remove(id); _busy = null; Load(); }
-=======
-            catch (Exception ex) { Overlay.Error(ex, L.T("drivers.cleanFailed")); }
-            finally { _progress.Remove(id); _stage.Remove(id); _cts.Remove(id); _busy = null; Load(); }
->>>>>>> Stashed changes
         }
     }
 }

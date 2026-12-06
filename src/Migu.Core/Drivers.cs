@@ -101,7 +101,6 @@ public static class Drivers
         }
     }
 
-<<<<<<< Updated upstream
 
     // ------------------------------------------------------------------ online version list
 
@@ -261,92 +260,6 @@ public static class Drivers
     {
         var e = Find(id);
         if (!File.Exists(CleanMarker(e))) throw new MiguException("NOT_DOWNLOADED", "Prepare the clean driver first.");
-=======
-    // ------------------------------------------------------------------ clean install (NVCleanstall-style)
-
-    /// <summary>7-Zip console extractor (LGPL), fetched from the official 7-Zip GitHub release and pinned by SHA-256.</summary>
-    const string SevenZipUrl = "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe";
-    const string SevenZipSha256 = "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc";
-    static string SevenZip => Path.Combine(Paths.Tools, "7zr.exe");
-
-    /// <summary>What stays in the package: the display driver, its installer core, HDMI/DP audio and PhysX. Everything else
-    /// (NVIDIA App, GeForce Experience, telemetry, ShadowPlay, FrameView, USB-C driver, ...) is removed.</summary>
-    static readonly HashSet<string> Keep = new(StringComparer.OrdinalIgnoreCase)
-        { "Display.Driver", "NVI2", "HDAudio", "PhysX", "EULA.txt", "license.txt", "ListDevices.txt", "setup.cfg", "setup.exe" };
-    /// <summary>setup.cfg lines that point at files from removed components; the installer refuses to start while they remain.</summary>
-    static readonly string[] CfgDrop = { "${{EulaHtmlFile}}", "${{FunctionalConsentFile}}", "${{PrivacyPolicyFile}}" };
-
-    static string CleanDir(DriverEntry e) => FileFor(e) + ".clean";
-    static string CleanMarker(DriverEntry e) => Path.Combine(CleanDir(e), ".migu-clean");
-
-    static string Sha256Of(string file) { using var s = File.OpenRead(file); return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant(); }
-
-    static async Task EnsureSevenZip(CancellationToken ct)
-    {
-        if (File.Exists(SevenZip) && Sha256Of(SevenZip) == SevenZipSha256) return;
-        var tmp = SevenZip + ".part";
-        var bytes = await Http.GetByteArrayAsync(SevenZipUrl, ct);
-        if (Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != SevenZipSha256) throw new MiguException("INTEGRITY", "The extractor (7zr.exe) did not match its published hash.");
-        await File.WriteAllBytesAsync(tmp, bytes, ct);
-        File.Move(tmp, SevenZip, true);
-    }
-
-    static async Task<(int Code, string Err)> Hidden(string exe, string args, CancellationToken ct)
-    {
-        var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WindowStyle = ProcessWindowStyle.Hidden };
-        using var p = Process.Start(psi)!;
-        var outTask = p.StandardOutput.ReadToEndAsync(ct);
-        var errTask = p.StandardError.ReadToEndAsync(ct);
-        try { await p.WaitForExitAsync(ct); }
-        catch (OperationCanceledException) { try { p.Kill(true); } catch { } throw; }
-        await outTask;
-        return (p.ExitCode, (await errTask).Trim());
-    }
-
-    /// <summary>
-    /// Builds a debloated copy of the downloaded package, invisibly: extracts it, removes every component except the driver,
-    /// HD audio and PhysX, and fixes setup.cfg. The NVIDIA setup itself is only shown later by <see cref="Install"/>.
-    /// </summary>
-    public static async Task Prepare(string id, CancellationToken ct)
-    {
-        var e = Find(id);
-        var pkg = FileFor(e);
-        if (!File.Exists(pkg) || !File.Exists(Marker(e))) throw new MiguException("NOT_DOWNLOADED", "Download and verify the driver first.");
-        if (File.Exists(CleanMarker(e)) && File.Exists(Path.Combine(CleanDir(e), "setup.exe"))) return;
-        var (status, subject) = await Signature(pkg);
-        if (status != "Valid" || !subject.Contains(e.Signer)) throw new MiguException("SIGNATURE", "The driver package signature is no longer valid.");
-        var p = new Dictionary<string, string> { ["name"] = e.Name, ["version"] = e.Version };
-        await EnsureSevenZip(ct);
-        var dir = CleanDir(e);
-        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
-        var (code, err) = await Hidden(SevenZip, $"x -y -bso0 -bsp0 \"-o{dir}\" \"{pkg}\"", ct);
-        if (code != 0 || !File.Exists(Path.Combine(dir, "setup.exe")))
-        {
-            try { Directory.Delete(dir, true); } catch { }
-            throw new MiguException("EXTRACT", $"Could not unpack the driver package (7-Zip exit {code}). {err}".Trim());
-        }
-        var removed = new List<string>();
-        foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
-        {
-            var name = Path.GetFileName(entry);
-            if (Keep.Contains(name)) continue;
-            if (Directory.Exists(entry)) Directory.Delete(entry, true); else File.Delete(entry);
-            removed.Add(name);
-        }
-        var cfg = Path.Combine(dir, "setup.cfg");
-        if (File.Exists(cfg)) File.WriteAllLines(cfg, File.ReadAllLines(cfg).Where(l => !CfgDrop.Any(d => l.Contains(d, StringComparison.OrdinalIgnoreCase))));
-        var (st2, sub2) = await Signature(Path.Combine(dir, "setup.exe"));
-        if (st2 != "Valid" || !sub2.Contains(e.Signer)) { try { Directory.Delete(dir, true); } catch { } throw new MiguException("SIGNATURE", "The unpacked NVIDIA setup is not signed by NVIDIA."); }
-        File.WriteAllText(CleanMarker(e), string.Join("\n", removed));
-        Log.Write(LogLevel.Success, "driver_clean", $"Prepared clean install of {e.Name} {e.Version}", "log.driverCleaned", p, "removed: " + string.Join(", ", removed));
-    }
-
-    /// <summary>Launches the debloated NVIDIA setup as a clean install (interactive; it requests admin itself) and waits for it.</summary>
-    public static async Task<DriverInstallResult> Install(string id)
-    {
-        var e = Find(id);
-        await Prepare(id, CancellationToken.None);
->>>>>>> Stashed changes
         var file = Path.Combine(CleanDir(e), "setup.exe");
         // Re-check the signature right before running, in case the file changed on disk.
         var (status, subject) = await Signature(file);
@@ -357,19 +270,14 @@ public static class Drivers
         int code;
         try
         {
-<<<<<<< Updated upstream
             // Clean install: the NVIDIA setup shows only its progress window (no EULA, no options, no finish page).
             using var proc = Process.Start(new ProcessStartInfo(file, "-clean -passive -noeula -nofinish -noreboot") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(file)! })!;
-=======
-            using var proc = Process.Start(new ProcessStartInfo(file, "-clean") { UseShellExecute = true, WorkingDirectory = CleanDir(e) })!;
->>>>>>> Stashed changes
             await proc.WaitForExitAsync();
             code = proc.ExitCode;
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { throw new MiguException("ELEVATION_CANCELLED", "Administrator permission was declined."); }
         var after = (await SystemInfo.Get(true)).Nvidia?.NvidiaDriver;
         var ok = after == e.Version;
-        if (ok) { try { Directory.Delete(CleanDir(e), true); } catch { } }
         if (ok)
         {
             var h = ReadHist();
@@ -386,11 +294,7 @@ public static class Drivers
     {
         var e = _entries.FirstOrDefault(x => x.Id == id);
         if (e == null) return;
-<<<<<<< Updated upstream
         try { File.Delete(FileFor(e)); File.Delete(Marker(e)); } catch { }
         try { if (Directory.Exists(CleanDir(e))) Directory.Delete(CleanDir(e), true); } catch { }
-=======
-        try { File.Delete(FileFor(e)); File.Delete(Marker(e)); if (Directory.Exists(CleanDir(e))) Directory.Delete(CleanDir(e), true); } catch { }
->>>>>>> Stashed changes
     }
 }
