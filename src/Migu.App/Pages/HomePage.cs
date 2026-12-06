@@ -131,9 +131,9 @@ public sealed class HomePage : PageBase
 
             var num = U.Txt($"0{i + 1}", 12, Theme.Dim, FontWeights.SemiBold, font: Theme.Mono);
             var head = U.Split(Fx.GlowTile(d.Icon, 36, applied.Count > 0), num);
-            var title = U.Txt(L.T($"goal.{d.Id}"), 16, Theme.White, FontWeights.SemiBold, font: Theme.Display);
+            var title = U.Txt(L.T($"goal.{d.Id}"), 17, Theme.White, FontWeights.SemiBold, font: Theme.Display);
             var desc = new TextBlock { Text = L.T($"goal.{d.Id}.desc"), FontSize = Theme.FsSmall, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, MinHeight = 51 };
-            var tags = new WrapPanel();
+            var tags = new WrapPanel { MinHeight = 58 };
             foreach (var tag in L.T($"goal.{d.Id}.tags").Split('|'))
             {
                 var c = U.Chip(tag, null, Theme.Text2, Theme.Transparent, Theme.Line2);
@@ -169,23 +169,25 @@ public sealed class HomePage : PageBase
             Grid.SetColumn(undo, 1); actions.Children.Add(undo);
 
             var col = U.Col(10, head, U.Col(4, title, desc), tags, U.Col(6, count, bar), actions);
-            return (UIElement)Fx.Lift(U.Box(col, Fx.HeroBg(), Theme.Line2, 14, new Thickness(16, 16, 16, 14)));
+            return (UIElement)Fx.Lift(U.Box(col, Fx.HeroBg(), Theme.Edge, 16, new Thickness(18, 18, 18, 16)));
         });
-        var label = U.Split(U.Col(2, U.Txt(L.T("goal.title"), Theme.FsSection + 2, Theme.White, FontWeights.SemiBold, font: Theme.Display), U.Txt(L.T("goal.sub"), Theme.FsSmall, Theme.Muted)));
-        label.Margin = new Thickness(2, 6, 0, 12);
+        var label = U.Split(U.Col(3, U.Txt(L.T("goal.title"), 21, U.TitleBrush, FontWeights.SemiBold, font: Theme.Display), U.Txt(L.T("goal.sub"), Theme.FsSmall, Theme.Muted)));
+        label.Margin = new Thickness(2, 10, 0, 14);
         return U.Col(0, label, U.Cols(5, cards, 12));
     }
 
     static Border Metric(string icon, string label, TextBlock value, TextBlock sub, Sparkline line)
     {
         sub.MaxWidth = 260;
+        sub.HorizontalAlignment = HorizontalAlignment.Left;
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
         var tile = Fx.GlowTile(icon, 34);
         var title = U.Row(10, tile, U.Txt(label.ToUpperInvariant(), Theme.FsLabel, Theme.Text2, FontWeights.SemiBold));
         var live = U.Row(5, new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = Theme.White, Effect = Fx.Glow(8, 0.9) }, U.Txt(L.T("home.live"), 10.5, Theme.Muted));
         var head = U.Split(title, live);
         line.Margin = new Thickness(0, 10, 0, 0);
         value.Margin = new Thickness(0, 6, 0, 0);
-        return Fx.Lift(U.Box(U.Col(2, head, value, sub, line), Fx.HeroBg(), Theme.Line, 14, new Thickness(18, 16, 18, 14)));
+        return Fx.Lift(U.Box(U.Col(2, head, value, sub, line), Fx.HeroBg(), Theme.Edge, 16, new Thickness(20, 18, 20, 16)));
     }
 
     static UIElement Stat(string label, string value) => U.Col(2, U.Txt(label, 11.5, Theme.Muted), U.Txt(value, 15, Theme.Text, FontWeights.SemiBold));

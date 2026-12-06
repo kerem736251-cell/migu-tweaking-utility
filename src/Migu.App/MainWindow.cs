@@ -103,8 +103,25 @@ public sealed class MainWindow : Window
         var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?[7..];
         if (State.Session != null && page != null && Nav.Any(n => n.Id == page)) Go(page);
         if (State.Session != null) _ = State.RefreshStatuses();
+        // --snapshot=<file.png> renders the window to a PNG after the page settled and exits (screenshots without a visible desktop).
+        var snap = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--snapshot="))?[11..];
+        if (snap != null) { await Task.Delay(8000); Snapshot(snap); Close(); return; }
         _authTimer.Start();
         _updateTimer.Start();
+    }
+
+    void Snapshot(string file)
+    {
+        var el = (FrameworkElement)Content;
+        el.Measure(new Size(ActualWidth, ActualHeight));
+        el.Arrange(new Rect(0, 0, ActualWidth, ActualHeight));
+        el.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(el);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = System.IO.File.Create(file);
+        enc.Save(fs);
     }
 
     /// <summary>Roles are re-verified by the server periodically; access changes apply immediately.</summary>
@@ -153,10 +170,41 @@ public sealed class MainWindow : Window
             Grid.SetRow(_scroll, 1);
             _main.Children.Add(_scroll);
         }
+        var ambient = Ambient();
+        Grid.SetColumn(ambient, 1);
+        g.Children.Add(ambient);
         Grid.SetColumn(_main, 1);
         g.Children.Add(_main);
         _body.Content = g;
         Go(_pageId);
+    }
+
+    /// <summary>Backdrop behind the pages: a soft light from the top and a faint dot grid that fades out downwards.</summary>
+    static UIElement Ambient()
+    {
+        var glow = new Rectangle
+        {
+            Fill = new RadialGradientBrush
+            {
+                Center = new Point(0.55, -0.05), GradientOrigin = new Point(0.55, -0.05), RadiusX = 0.75, RadiusY = 0.6,
+                GradientStops = { new GradientStop(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF), 0), new GradientStop(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF), 0.45), new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1) },
+            },
+        };
+        var dot = new GeometryDrawing(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), null, new EllipseGeometry(new Point(1, 1), 1, 1));
+        var tile = new DrawingBrush(new DrawingGroup { Children = { new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 26, 26))), dot } })
+        {
+            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 26, 26), ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.None,
+        };
+        var grid = new Rectangle
+        {
+            Fill = tile,
+            OpacityMask = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+                GradientStops = { new GradientStop(Colors.Black, 0), new GradientStop(Color.FromArgb(0x60, 0, 0, 0), 0.25), new GradientStop(Colors.Transparent, 0.6) },
+            },
+        };
+        return new Grid { IsHitTestVisible = false, Children = { grid, glow } };
     }
 
     // ------------------------------------------------------------------ title bar
@@ -178,8 +226,10 @@ public sealed class MainWindow : Window
         buttons.Children.Add(Caption(Icons.Get("close", 14), Close, true));
         Grid.SetColumn(buttons, 1);
         g.Children.Add(buttons);
-        return new Border { Background = Theme.Sidebar, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = g };
+        return new Border { Background = SideTop, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = g };
     }
+
+    static readonly SolidColorBrush SideTop = new(Color.FromRgb(0x0C, 0x0C, 0x0E));
 
     static Border Caption(UIElement icon, Action click, bool close)
     {
@@ -208,10 +258,12 @@ public sealed class MainWindow : Window
     UIElement Sidebar()
     {
         var dock = new DockPanel { LastChildFill = true };
-        var logo = Icons.Logo(34);
-        logo.Effect = Fx.Glow(16, 0.45);
-        var brand = U.Row(11, logo, U.Col(0, U.Txt("MIGU", 15, Theme.White, FontWeights.Bold, font: Theme.Display), U.Txt("Tweaking Utility", 10.5, Theme.Muted)));
-        brand.Margin = new Thickness(10, 2, 8, 18);
+        var logo = Icons.Logo(40);
+        logo.Effect = Fx.Glow(22, 0.55);
+        var word = U.Txt("MIGU", 17, U.TitleBrush, FontWeights.Bold, font: Theme.Display);
+        word.Effect = Fx.Glow(12, 0.25);
+        var brand = U.Row(12, logo, U.Col(0, word, U.Txt("Tweaking Utility", 11, Theme.Muted)));
+        brand.Margin = new Thickness(8, 4, 8, 22);
         DockPanel.SetDock(brand, Dock.Top);
         dock.Children.Add(brand);
         _profile = new ContentControl();
@@ -221,7 +273,11 @@ public sealed class MainWindow : Window
         dock.Children.Add(new ScrollViewer { Content = _nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         RenderNav();
         RenderProfile();
-        return new Border { Background = Theme.Sidebar, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10, 16, 10, 10), Child = dock };
+        return new Border
+        {
+            Background = new LinearGradientBrush(Color.FromRgb(0x0C, 0x0C, 0x0E), Color.FromRgb(0x05, 0x05, 0x06), 90),
+            BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(12, 16, 12, 12), Child = dock,
+        };
     }
 
     void RenderNav()
@@ -267,9 +323,10 @@ public sealed class MainWindow : Window
         if (tail is FrameworkElement tf) { tf.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tf, 2); row.Children.Add(tf); }
         var b = new Border
         {
-            CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 8, 8), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
-            Background = active ? new LinearGradientBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x06, 0xFF, 0xFF, 0xFF), 0) : Theme.Transparent,
-            BorderBrush = active ? Theme.Line2 : Theme.Transparent, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(11, 9, 9, 9), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
+            Background = active ? new LinearGradientBrush(Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x05, 0xFF, 0xFF, 0xFF), 0) : Theme.Transparent,
+            BorderBrush = active ? new LinearGradientBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF), 0) : Theme.Transparent, BorderThickness = new Thickness(1),
+            Effect = active ? Fx.Glow(16, 0.10) : null,
             Child = active
                 ? new Grid
                 {
@@ -286,7 +343,7 @@ public sealed class MainWindow : Window
                 : row,
         };
         TextElement.SetForeground(b, fg);
-        b.MouseEnter += (_, _) => { if (_pageId != id) { b.Background = Theme.Surface2; TextElement.SetForeground(b, Theme.Text); } };
+        b.MouseEnter += (_, _) => { if (_pageId != id) { b.Background = Theme.Hover; TextElement.SetForeground(b, Theme.White); } };
         b.MouseLeave += (_, _) => { if (_pageId != id) { b.Background = Theme.Transparent; TextElement.SetForeground(b, Theme.Text2); } };
         b.MouseLeftButtonUp += (_, _) => Go(id);
         return b;

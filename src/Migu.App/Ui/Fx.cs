@@ -44,8 +44,8 @@ public static class Fx
         var inner = new Border
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3),
-            Background = new LinearGradientBrush(Color.FromRgb(0x26, 0x26, 0x26), Color.FromRgb(0x10, 0x10, 0x10), 90),
-            BorderBrush = lit ? new SolidColorBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF)) : Theme.Line2, BorderThickness = new Thickness(1),
+            Background = lit ? new LinearGradientBrush(Color.FromRgb(0x34, 0x34, 0x38), Color.FromRgb(0x12, 0x12, 0x14), 90) : new LinearGradientBrush(Color.FromRgb(0x1E, 0x1E, 0x21), Color.FromRgb(0x0E, 0x0E, 0x10), 90),
+            BorderBrush = lit ? new LinearGradientBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 90) : Theme.Line2, BorderThickness = new Thickness(1),
             Child = Icons.Get(icon, size * 0.47, lit ? Theme.White : Theme.Text2),
         };
         if (lit) inner.Effect = Glow(14, 0.35);
@@ -53,10 +53,18 @@ public static class Fx
     }
 
     /// <summary>Gradient card background shared by headers and score cards.</summary>
-    public static Brush HeroBg() => new LinearGradientBrush(Color.FromRgb(0x17, 0x17, 0x17), Color.FromRgb(0x0B, 0x0B, 0x0B), 25);
+    public static Brush HeroBg() => new LinearGradientBrush
+    {
+        StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
+        GradientStops = { new GradientStop(Color.FromRgb(0x1D, 0x1D, 0x21), 0), new GradientStop(Color.FromRgb(0x11, 0x11, 0x13), 0.45), new GradientStop(Color.FromRgb(0x0A, 0x0A, 0x0B), 1) },
+    };
 
     /// <summary>Brighter top-left edge for hero cards.</summary>
-    public static Brush HeroEdge() => new LinearGradientBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 30);
+    public static Brush HeroEdge() => new LinearGradientBrush
+    {
+        StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
+        GradientStops = { new GradientStop(Color.FromArgb(0x6A, 0xFF, 0xFF, 0xFF), 0), new GradientStop(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), 0.4), new GradientStop(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 1) },
+    };
 
     // ------------------------------------------------------------------ groups
 

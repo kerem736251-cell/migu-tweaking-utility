@@ -14,7 +14,7 @@ public abstract class PageBase : StackPanel
     protected void Add(UIElement? e)
     {
         if (e == null) return;
-        if (Children.Count > 0 && e is FrameworkElement fe && fe.Margin.Top == 0) fe.Margin = new Thickness(fe.Margin.Left, 18, fe.Margin.Right, fe.Margin.Bottom);
+        if (Children.Count > 0 && e is FrameworkElement fe && fe.Margin.Top <= 0) fe.Margin = new Thickness(fe.Margin.Left, fe.Margin.Top + 22, fe.Margin.Right, fe.Margin.Bottom);
         Children.Add(e);
     }
 

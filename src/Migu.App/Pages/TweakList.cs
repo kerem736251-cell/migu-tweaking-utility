@@ -160,8 +160,8 @@ public sealed class TweakList : ContentControl
             action = b;
         }
         else action = U.Row(6, Icons.Get("check", 13, Theme.Text2), U.Txt(L.T(rec.Count > 0 ? "stats.allRecommended" : "stats.noRecommended"), Theme.FsSmall, Theme.Text2));
-        var box = U.Box(U.Split(U.Row(16, Fx.ScoreRing("cat." + _category, usable.Count == 0 ? 0 : (double)applied / usable.Count, 52, usable.Count == 0 ? "–" : $"{(int)Math.Round(100.0 * applied / usable.Count)}"), stats), action), Fx.HeroBg(), Fx.HeroEdge(), 14, new Thickness(18, 14, 18, 14));
-        box.Effect = Fx.Glow(26, 0.05);
+        var box = U.Box(U.Split(U.Row(16, Fx.ScoreRing("cat." + _category, usable.Count == 0 ? 0 : (double)applied / usable.Count, 64, usable.Count == 0 ? "–" : $"{(int)Math.Round(100.0 * applied / usable.Count)}"), stats), action), Fx.HeroBg(), Fx.HeroEdge(), 16, new Thickness(22, 18, 22, 18));
+        box.Effect = Fx.Glow(34, 0.08);
         return box;
     }
 
@@ -184,7 +184,7 @@ public sealed class TweakList : ContentControl
         }
         var done = usable.Count > 0 && applied == usable.Count;
         var count = U.Chip($"{applied}/{usable.Count}", done ? "check" : null, done ? Theme.White : Theme.Text2, done ? Theme.Surface4 : Theme.Surface3, done ? Theme.Line3 : Theme.Line2);
-        var title = U.Row(10, U.Txt(L.Loc(g.Title), Theme.FsSection + 1, Theme.White, FontWeights.SemiBold, font: Theme.Display), count);
+        var title = U.Row(10, U.Txt(L.Loc(g.Title), 18, U.TitleBrush, FontWeights.SemiBold, font: Theme.Display), count);
         var text = U.Col(3, title, g.Description != null ? U.Txt(L.Loc(g.Description), Theme.FsSmall, Theme.Muted) : null);
         text.VerticalAlignment = VerticalAlignment.Center;
         var head = U.Split(U.Row(14, Fx.GlowTile(Fx.GroupIcon(g.Id), 38, applied > 0), text), all);
@@ -197,7 +197,7 @@ public sealed class TweakList : ContentControl
             if (rows.Children.Count > 0) rows.Children.Add(new Border { Height = 1, Background = Theme.Line });
             rows.Children.Add(Row(t, impacts));
         }
-        var box = new Border { Background = Fx.HeroBg(), BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Child = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, Child = rows } };
+        var box = new Border { Background = Theme.CardBg, BorderBrush = Theme.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = new Border { CornerRadius = new CornerRadius(14), ClipToBounds = true, Child = rows } };
         return U.Col(0, head, box);
     }
 
@@ -210,7 +210,7 @@ public sealed class TweakList : ContentControl
         void Flip() { if (!_open.Remove(t.Id)) _open.Add(t.Id); Update(); }
 
         // [dot] [name + one-line description] [impact] [role] [state + toggle] [chevron]
-        var g = new Grid { MinHeight = 56 };
+        var g = new Grid { MinHeight = 62 };
         foreach (var w in new[] { new GridLength(22), new GridLength(1, GridUnitType.Star), new GridLength(170), new GridLength(44), new GridLength(124), new GridLength(34) })
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
 
@@ -219,7 +219,7 @@ public sealed class TweakList : ContentControl
         if (status == TweakStatus.Applied) dot.Effect = Fx.Glow(8, 0.9);
         g.Children.Add(dot);
 
-        var name = U.Row(8, U.Txt(L.Loc(t.Title), Theme.FsBody, t.Locked ? Theme.Text2 : Theme.Text, FontWeights.Medium),
+        var name = U.Row(8, U.Txt(L.Loc(t.Title), 13.5, t.Locked ? Theme.Text2 : Theme.White, FontWeights.SemiBold),
             t.Recommended ? Fx.RecommendedChip() : null,
             t.Experimental ? InlineTag(L.T("tweak.experimental"), false, Theme.Warn) : null,
             t.Risk != "low" ? InlineTag(L.T("risk." + t.Risk), false, t.Risk == "high" ? Theme.Err : Theme.Warn) : null);
@@ -262,7 +262,7 @@ public sealed class TweakList : ContentControl
         var accent = new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 10), CornerRadius = new CornerRadius(1), Background = Theme.White, Opacity = open ? 1 : 0, Effect = Fx.Glow(8, 0.8) };
         Grid.SetColumnSpan(accent, 6); g.Children.Add(accent);
         var row = new Border { Background = open ? Theme.Surface2 : Theme.Transparent, Child = g, Cursor = Cursors.Hand, Padding = new Thickness(0, 0, 6, 0) };
-        row.MouseEnter += (_, _) => { if (!open) { row.Background = Theme.Surface2; accent.Opacity = 0.6; } };
+        row.MouseEnter += (_, _) => { if (!open) { row.Background = Theme.Hover; accent.Opacity = 0.6; } };
         row.MouseLeave += (_, _) => { if (!open) { row.Background = Theme.Transparent; accent.Opacity = 0; } };
         row.MouseLeftButtonUp += (_, _) => Flip();
         if (t.Locked) text.Opacity = 0.75;
@@ -337,26 +337,24 @@ public sealed class TweakList : ContentControl
             var head = U.Split(U.Row(10, Fx.GlowTile(Fx.PresetIcon(p.Id), 32, done), U.Txt(L.Loc(p.Title), 13.5, Theme.White, FontWeights.SemiBold)),
                 p.Tier == Tier.Member ? null : locked ? U.LockBadge(p.Tier) : U.TierBadge(p.Tier, true));
             var desc = new TextBlock { Text = L.Loc(p.Description), FontSize = Theme.FsSmall, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Height = 34, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = L.Loc(p.Description) };
-            var bar = new Progress(total == 0 ? 0 : (double)applied / total, height: 3) { VerticalAlignment = VerticalAlignment.Center };
-            var count = U.Txt($"{applied}/{total}", Theme.FsSmall, Theme.Muted);
-            var foot = new Grid();
-            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            foot.Children.Add(bar);
-            count.Margin = new Thickness(10, 0, 10, 0);
-            Grid.SetColumn(count, 1); foot.Children.Add(count);
+            var bar = new Progress(total == 0 ? 0 : (double)applied / total, height: 4);
+            var count = U.Row(4, U.Txt($"{applied}", 15, done ? Theme.White : Theme.Text, FontWeights.SemiBold, font: Theme.Display), U.Txt($"/ {total}", Theme.FsSmall, Theme.Muted));
+            count.VerticalAlignment = VerticalAlignment.Center;
+            UIElement? action = null;
             if (!locked)
             {
-                var b = new Btn(done ? L.T("preset.done") : L.T("preset.apply"), done ? "check" : "zap", done ? BtnKind.Ghost : BtnKind.Primary) { Busy = busy, IsEnabled = !done };
+                var b = new Btn(done ? L.T("preset.done") : L.T("preset.apply"), done ? "check" : "zap", done ? BtnKind.Ghost : BtnKind.Secondary) { Busy = busy, IsEnabled = !done };
                 b.Click += () => RunPreset(p, byId);
-                Grid.SetColumn(b, 2); foot.Children.Add(b);
+                action = b;
             }
-            var box = Fx.Lift(U.Box(U.Col(10, head, desc, foot), Fx.HeroBg(), Theme.Line2, 14, new Thickness(16, 14, 14, 14)));
+            var foot = U.Split(count, action);
+            var box = Fx.Lift(U.Box(U.Col(12, head, desc, bar, foot), done ? Fx.HeroBg() : Theme.CardBg, done ? Fx.HeroEdge() : Theme.Edge, 16, new Thickness(18, 16, 16, 14)));
+            if (done) box.Effect = Fx.Glow(24, 0.07);
             if (locked) box.Opacity = 0.7;
             return (UIElement)box;
         });
-        return U.Cols(Math.Min(presets.Count <= 4 ? 4 : 3, presets.Count), cards, 12);
+        var n = presets.Count;
+        return U.Cols(n <= 4 ? n : n % 4 == 0 ? 4 : n % 3 == 0 ? 3 : 4, cards, 14);
     }
 
     static async void RunPreset(Preset p, Dictionary<string, Tweak> byId)

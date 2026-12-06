@@ -87,8 +87,8 @@ public static class U
     public static Border Box(UIElement child, Brush? bg = null, Brush? border = null, double radius = 14, Thickness? pad = null) => new()
     {
         Child = child,
-        Background = bg ?? Theme.Surface,
-        BorderBrush = border ?? Theme.Line,
+        Background = bg ?? Theme.CardBg,
+        BorderBrush = border ?? Theme.Edge,
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(radius),
         Padding = pad ?? new Thickness(18),
@@ -97,7 +97,7 @@ public static class U
     public static Border IconTile(string icon, double size = 36, double iconSize = 17, Brush? fg = null) => new()
     {
         Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3),
-        Background = Theme.Surface3, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
+        Background = new LinearGradientBrush(Color.FromRgb(0x24, 0x24, 0x27), Color.FromRgb(0x10, 0x10, 0x12), 90), BorderBrush = Theme.Edge, BorderThickness = new Thickness(1),
         Child = Icons.Get(icon, iconSize, fg ?? Theme.Text),
     };
 
@@ -164,9 +164,16 @@ public static class U
         return new Border { Background = warn ? Theme.WarnBg : Theme.Surface2, BorderBrush = warn ? new SolidColorBrush(Color.FromArgb(0x40, 0xD9, 0xC2, 0x7A)) : Theme.Line2, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusSm, Padding = new Thickness(14, 12, 14, 12), Child = g };
     }
 
+    /// <summary>Page titles: bright white fading to silver.</summary>
+    public static readonly Brush TitleBrush = new Func<Brush>(() => { var b = new LinearGradientBrush(Color.FromRgb(0xFF, 0xFF, 0xFF), Color.FromRgb(0xB4, 0xB4, 0xBA), 90); b.Freeze(); return b; })();
+
     public static FrameworkElement PageHeader(string icon, string title, string? subtitle, params UIElement?[] actions)
     {
-        var left = Row(14, IconTile(icon, 42, 20), Col(2, Txt(title, 24, Theme.Text, FontWeights.SemiBold, font: Theme.Display), subtitle != null ? Muted(subtitle, 13) : null));
+        var t = Txt(title, 28, TitleBrush, FontWeights.SemiBold, font: Theme.Display);
+        t.Effect = Fx.Glow(18, 0.18);
+        var tile = Fx.GlowTile(icon, 48);
+        tile.VerticalAlignment = VerticalAlignment.Center;
+        var left = Row(16, tile, Col(3, t, subtitle != null ? Muted(subtitle, 13) : null));
         var s = Split(left, actions);
         s.Margin = new Thickness(0, 0, 0, 4);
         return s;
@@ -364,17 +371,21 @@ public sealed class Btn : Border
 
     Brush Foreground() => _kind switch { BtnKind.Primary => Theme.Black, BtnKind.Discord => Theme.White, BtnKind.Danger => Theme.Err, BtnKind.Ghost => _hover ? Theme.White : Theme.Text2, _ => Theme.Text };
 
+    static readonly Brush PrimaryBg = new Func<Brush>(() => { var b = new LinearGradientBrush(Colors.White, Color.FromRgb(0xDE, 0xDE, 0xE2), 90); b.Freeze(); return b; })();
+    static readonly Brush SecondaryBg = new Func<Brush>(() => { var b = new LinearGradientBrush(Color.FromRgb(0x22, 0x22, 0x25), Color.FromRgb(0x16, 0x16, 0x18), 90); b.Freeze(); return b; })();
+
     void Paint()
     {
         Brush bg, border;
         switch (_kind)
         {
-            case BtnKind.Primary: bg = _down ? new SolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xD8)) : _hover ? new SolidColorBrush(Color.FromRgb(0xEC, 0xEC, 0xEC)) : Theme.White; border = Theme.White; break;
+            case BtnKind.Primary: bg = _down ? new SolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xD8)) : _hover ? Theme.White : PrimaryBg; border = Theme.White; break;
             case BtnKind.Discord: bg = _hover ? new SolidColorBrush(Color.FromRgb(0x47, 0x52, 0xC4)) : new SolidColorBrush(Color.FromRgb(0x58, 0x65, 0xF2)); border = Theme.Transparent; break;
             case BtnKind.Danger: bg = _hover ? Theme.ErrBg : Theme.Transparent; border = new SolidColorBrush(Color.FromArgb(0x55, 0xE0, 0x7A, 0x7A)); break;
             case BtnKind.Ghost: bg = _hover ? Theme.Surface3 : Theme.Transparent; border = _hover ? Theme.Line2 : Theme.Transparent; break;
-            default: bg = _hover ? Theme.Surface4 : Theme.Surface3; border = Theme.Line2; break;
+            default: bg = _hover ? Theme.Surface4 : SecondaryBg; border = _hover ? Theme.Line3 : Theme.Edge; break;
         }
+        Effect = _kind == BtnKind.Primary && IsEnabled && !_busy ? Fx.Glow(_hover ? 20 : 14, _hover ? 0.35 : 0.18) : null;
         Background = bg;
         BorderBrush = border;
         TextElement.SetForeground(this, Foreground());
@@ -583,7 +594,7 @@ public sealed class Segmented : Border
 {
     public Segmented(IEnumerable<(string Id, string Label)> items, Func<string, bool> isOn, Action<string> onClick)
     {
-        CornerRadius = new CornerRadius(9); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Bg2; Padding = new Thickness(3); VerticalAlignment = VerticalAlignment.Center;
+        CornerRadius = new CornerRadius(11); BorderThickness = new Thickness(1); BorderBrush = Theme.Line2; Background = Theme.Bg2; Padding = new Thickness(4); VerticalAlignment = VerticalAlignment.Center;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (id, label) in items)
         {
@@ -591,9 +602,16 @@ public sealed class Segmented : Border
             var b = new Border
             {
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 5, 11, 6), Cursor = Cursors.Hand,
-                Background = on ? Theme.Surface4 : Theme.Transparent,
+                Background = on ? new LinearGradientBrush(Color.FromRgb(0x2E, 0x2E, 0x33), Color.FromRgb(0x1A, 0x1A, 0x1D), 90) : Theme.Transparent,
+                BorderBrush = on ? Theme.Edge : Theme.Transparent, BorderThickness = new Thickness(1),
+                Effect = on ? Fx.Glow(10, 0.12) : null,
                 Child = U.Txt(label, 12.5, on ? Theme.White : Theme.Muted, FontWeights.SemiBold),
             };
+            if (!on)
+            {
+                b.MouseEnter += (_, _) => b.Background = Theme.Hover;
+                b.MouseLeave += (_, _) => b.Background = Theme.Transparent;
+            }
             b.MouseLeftButtonUp += (_, _) => onClick(id);
             row.Children.Add(b);
         }
@@ -604,12 +622,12 @@ public sealed class Segmented : Border
 /// <summary>Horizontal progress bar (0..1).</summary>
 public sealed class Progress : Border
 {
-    readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = Theme.White };
+    readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = new LinearGradientBrush(Color.FromRgb(0x9A, 0x9A, 0xA0), Colors.White, 0), Effect = Fx.Glow(8, 0.55) };
     double _value;
     public Progress(double value = 0, bool danger = false, double height = 6)
     {
-        Height = height; CornerRadius = new CornerRadius(3); Background = Theme.Surface4; Child = _fill;
-        if (danger) _fill.Background = Theme.Err;
+        Height = height; CornerRadius = new CornerRadius(3); Background = Theme.Surface3; Child = _fill;
+        if (danger) { _fill.Background = Theme.Err; _fill.Effect = null; }
         _value = value;
         SizeChanged += (_, _) => Update();
     }
