@@ -13,6 +13,7 @@ const tweaks = retierTweaks([...baseTweaks, ...extraTweaks, ...netAppTweaks, ...
 const presets = retierPresets([...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets, ...fpsPresets], tweaks);
 import { knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
 import { bios as baseBios, biosGroups } from './catalog/bios';
+import { nvidiaDrivers } from './nvidia';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';
 import { TIERS } from './types';
 const bios = retierBios(baseBios);
@@ -197,7 +198,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p === '/v1/drivers') {
     const { s, tier } = await requireMember(env, req);
     if (RANK.indexOf(tier) < RANK.indexOf(FEATURES.driverLibrary)) return fail(403, 'LOCKED', 'Your role does not include the driver library.');
-    const list = drivers.filter((d) => RANK.indexOf(tier) >= RANK.indexOf(d.tier));
+    const list = (await nvidiaDrivers(env.SESSIONS, drivers)).filter((d) => RANK.indexOf(tier) >= RANK.indexOf(d.tier));
     return sign(env, { userId: s.user.id, drivers: list, expiresAt: Date.now() + 3600_000 });
   }
 
