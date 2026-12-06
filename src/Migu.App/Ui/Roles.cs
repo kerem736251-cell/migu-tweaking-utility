@@ -16,6 +16,7 @@ public static class Roles
 {
     public static Color Color(Tier t) => t switch
     {
+        Tier.Customer => Rgb(0x3D, 0xDC, 0x97),  // emerald
         Tier.Booster => Rgb(0xF4, 0x7F, 0xFF),   // Discord Nitro pink
         Tier.Vip => Rgb(0xF5, 0xC5, 0x42),       // gold
         Tier.Developer => Rgb(0x4E, 0xA8, 0xFF), // electric blue
@@ -30,12 +31,18 @@ public static class Roles
 
     // ------------------------------------------------------------------ glyphs
 
-    /// <summary>Filled role glyph on a 24px grid: Member seal, Booster gem, VIP crown, Developer code tile.</summary>
+    /// <summary>Filled role glyph on a 24px grid: Member seal, Customer bag, Booster gem, VIP crown, Developer code tile.</summary>
     public static FrameworkElement Glyph(Tier t, double size = 16)
     {
         var c = new Canvas { Width = 24, Height = 24 };
         switch (t)
         {
+            case Tier.Customer:
+                // Shopping bag with a check.
+                c.Children.Add(Stroke("M8.6 8.2V6.6a3.4 3.4 0 0 1 6.8 0v1.6", Rgb(0xB8, 0xF5, 0xD6), 1.8));
+                c.Children.Add(Fill("M5.4 7.6h13.2a1 1 0 0 1 1 1l-.9 11.3a1.6 1.6 0 0 1-1.6 1.5H6.9a1.6 1.6 0 0 1-1.6-1.5L4.4 8.6a1 1 0 0 1 1-1z", Grad(Rgb(0xA6, 0xF7, 0xCF), Rgb(0x3D, 0xDC, 0x97), Rgb(0x14, 0x9A, 0x62))));
+                c.Children.Add(Stroke("M8.8 14.3l2.3 2.3 4.2-4.5", Colors.White, 2));
+                break;
             case Tier.Booster:
                 c.Children.Add(Fill("M12 2.5 20.5 9.2 12 21.5 3.5 9.2z", Grad(Rgb(0xFF, 0xB3, 0xFF), Rgb(0xF4, 0x7F, 0xFF), Rgb(0x9B, 0x5C, 0xFF))));
                 c.Children.Add(Stroke("M3.5 9.2h17 M8 9.2 12 2.5l4 6.7L12 21.5z", A(Colors.White, 0x8C), 1.1));

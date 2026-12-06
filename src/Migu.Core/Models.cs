@@ -5,13 +5,13 @@ using System.Text.Json.Serialization;
 namespace Migu.Core;
 
 /// <summary>Membership tiers in ascending order of access.</summary>
-public enum Tier { Member, Booster, Vip, Developer, Owner }
+public enum Tier { Member, Customer, Booster, Vip, Developer, Owner }
 
 public static class Tiers
 {
     public static Tier Parse(string? s) => s?.ToLowerInvariant() switch
     {
-        "booster" => Tier.Booster, "vip" => Tier.Vip, "developer" => Tier.Developer, "owner" => Tier.Owner, _ => Tier.Member,
+        "customer" => Tier.Customer, "booster" => Tier.Booster, "vip" => Tier.Vip, "developer" => Tier.Developer, "owner" => Tier.Owner, _ => Tier.Member,
     };
     public static string Key(Tier t) => t.ToString().ToLowerInvariant();
     public static bool Has(Tier? user, Tier required) => user.HasValue && user.Value >= required;

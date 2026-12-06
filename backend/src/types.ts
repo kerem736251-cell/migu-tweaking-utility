@@ -4,7 +4,7 @@ export type Lang = 'en' | 'de';
 export type Localized = { en: string; de: string };
 
 /** Membership tiers, ordered from lowest to highest access. */
-export const TIERS = ['member', 'booster', 'vip', 'developer'] as const;
+export const TIERS = ['member', 'customer', 'booster', 'vip', 'developer'] as const;
 export type Tier = (typeof TIERS)[number];
 export const tierRank = (t: Tier) => TIERS.indexOf(t);
 export const hasTier = (user: Tier | undefined, required: Tier) => !!user && tierRank(user) >= tierRank(required);

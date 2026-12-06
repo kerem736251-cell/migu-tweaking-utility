@@ -6,13 +6,16 @@ import { extraGroups, extraTweaks, extraPresets } from './catalog/tweaks-extra';
 import { netAppGroups, netAppTweaks, netAppPresets } from './catalog/tweaks-net-apps';
 import { goalGroups, goalTweaks, goalPresets } from './catalog/tweaks-goals';
 import { fpsTweaks, fpsPresets } from './catalog/tweaks-fps';
+import { retierTweaks, retierPresets, retierBios } from './catalog/tiers';
 
 const groups = [...baseGroups, ...extraGroups, ...netAppGroups, ...goalGroups];
-const tweaks = [...baseTweaks, ...extraTweaks, ...netAppTweaks, ...goalTweaks, ...fpsTweaks];
-const presets = [...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets, ...fpsPresets];
+const tweaks = retierTweaks([...baseTweaks, ...extraTweaks, ...netAppTweaks, ...goalTweaks, ...fpsTweaks]);
+const presets = retierPresets([...basePresets, ...extraPresets, ...netAppPresets, ...goalPresets, ...fpsPresets], tweaks);
 import { knownApps, drivers, announcements, changelog, appRelease } from './catalog/other';
-import { bios, biosGroups } from './catalog/bios';
+import { bios as baseBios, biosGroups } from './catalog/bios';
 import type { Catalog, Tier, FeatureGates, DiscordUser } from './types';
+import { TIERS } from './types';
+const bios = retierBios(baseBios);
 
 export interface Env {
   SESSIONS: KVNamespace;
@@ -25,7 +28,7 @@ export interface Env {
   ROLE_VIP: string;
   ROLE_CUSTOMER: string;
   ROLE_BOOSTER: string;
-  /** Tier granted by the Customer role (default: booster). */
+  /** Tier granted by the Customer role (default: customer). */
   CUSTOMER_TIER?: string;
   /** ECDSA P-256 private key, PKCS#8 DER base64 (generate with `npm run keygen`). */
   SIGNING_KEY: string;
@@ -33,9 +36,9 @@ export interface Env {
   RELEASES?: R2Bucket;
 }
 
-const CATALOG_VERSION = '2026.12.04-3';
-const FEATURES: FeatureGates = { bios: 'member', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
-const RANK: Tier[] = ['member', 'booster', 'vip', 'developer'];
+const CATALOG_VERSION = '2026.12.06-1';
+const FEATURES: FeatureGates = { bios: 'customer', biosRawEditor: 'developer', driverLibrary: 'member', devTools: 'developer' };
+const RANK: Tier[] = [...TIERS];
 const SESSION_TTL = 30 * 86400;
 const REDIRECT_RE = /^http:\/\/127\.0\.0\.1:(53682|53683|53684)\/callback$/;
 
@@ -99,7 +102,7 @@ function tierOf(env: Env, m: NonNullable<Member>): Tier {
   const has = (id?: string) => !!id && m.roles.includes(id);
   if (has(env.ROLE_OWNER) || has(env.ROLE_DEVELOPER)) return 'developer';
   if (has(env.ROLE_VIP)) return 'vip';
-  if (has(env.ROLE_CUSTOMER)) return (RANK.includes(env.CUSTOMER_TIER as Tier) ? env.CUSTOMER_TIER : 'booster') as Tier;
+  if (has(env.ROLE_CUSTOMER)) return (RANK.includes(env.CUSTOMER_TIER as Tier) ? env.CUSTOMER_TIER : 'customer') as Tier;
   if (has(env.ROLE_BOOSTER) || m.premium_since) return 'booster';
   return 'member';
 }
