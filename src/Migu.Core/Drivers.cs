@@ -154,7 +154,12 @@ public static class Drivers
     static string CleanMarker(DriverEntry e) => Path.Combine(CleanDir(e), ".migu-clean");
     public static bool IsPrepared(string id) => _entries.FirstOrDefault(x => x.Id == id) is { } e && File.Exists(CleanMarker(e));
 
-    /// <summary>7-Zip: an installed 7z.exe, else the official 7zr.exe from 7-zip.org (downloaded once into the tools folder).</summary>
+    /// <summary>Official 7zr.exe from the versioned 7-Zip release, pinned to the SHA-256 GitHub publishes for it.</summary>
+    const string SevenZipUrl = "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe";
+    const string SevenZipSha256 = "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc";
+    static string Sha256Hex(byte[] b) => Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();
+
+    /// <summary>7-Zip: an installed 7z.exe, else the pinned 7zr.exe (downloaded once into the tools folder, hash checked before every use).</summary>
     static async Task<(string Exe, bool Full)> SevenZip(CancellationToken ct)
     {
         foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
@@ -163,10 +168,10 @@ public static class Drivers
             if (File.Exists(full)) return (full, true);
         }
         var r = Path.Combine(Paths.Tools, "7zr.exe");
-        if (!File.Exists(r))
+        if (!File.Exists(r) || Sha256Hex(await File.ReadAllBytesAsync(r, ct)) != SevenZipSha256)
         {
-            var bytes = await Http.GetByteArrayAsync("https://www.7-zip.org/a/7zr.exe", ct);
-            if (bytes.Length < 100_000 || bytes[0] != (byte)'M' || bytes[1] != (byte)'Z') throw new MiguException("TOOL", "7-Zip could not be downloaded.");
+            var bytes = await Http.GetByteArrayAsync(SevenZipUrl, ct);
+            if (Sha256Hex(bytes) != SevenZipSha256) throw new MiguException("INTEGRITY", "7-Zip (7zr.exe) did not match its published SHA-256.");
             await File.WriteAllBytesAsync(r, bytes, ct);
         }
         return (r, false);
