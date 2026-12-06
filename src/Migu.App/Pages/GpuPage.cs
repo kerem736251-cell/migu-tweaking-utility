@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -115,6 +115,7 @@ public sealed class GpuPage : PageBase
         readonly Dictionary<string, string> _selected = new();
         readonly Dictionary<string, (long Got, long Total)> _progress = new();
         readonly Dictionary<string, CancellationTokenSource> _cts = new();
+        readonly Dictionary<string, string> _stage = new();
 
         public DriverLibrary() { Focusable = false; Content = new Spinner(22) { Margin = new Thickness(30) }; Load(); }
 
@@ -150,20 +151,25 @@ public sealed class GpuPage : PageBase
                 if (versions.Count > 1)
                     A(new Dropdown<string>(versions.Select(v => (v.Entry.Id, $"{v.Entry.Version} · {L.Date(v.Entry.ReleaseDate)}" + (v.Installed ? $" ({L.T("drivers.isInstalled")})" : ""))), e.Id,
                         id => { _selected[family.Key] = id; Render(); }, 230));
-                if (_progress.TryGetValue(e.Id, out var p))
+                if (_stage.TryGetValue(e.Id, out var st))
                 {
-                    A(new Progress(p.Total > 0 ? (double)p.Got / p.Total : 0.05) { Width = 140 });
-                    A(U.Muted(L.Bytes(p.Got) + (p.Total > 0 ? " / " + L.Bytes(p.Total) : ""), 12, false));
-                    A(new Btn(L.T("common.cancel"), "close", BtnKind.Ghost, () => { if (_cts.TryGetValue(e.Id, out var c)) c.Cancel(); }));
+                    if (st == "download" && _progress.TryGetValue(e.Id, out var p))
+                    {
+                        A(U.Muted(L.T("drivers.stage.download"), 12, false));
+                        A(new Progress(p.Total > 0 ? (double)p.Got / p.Total : 0.05) { Width = 140 });
+                        A(U.Muted(L.Bytes(p.Got) + (p.Total > 0 ? " / " + L.Bytes(p.Total) : ""), 12, false));
+                    }
+                    else A(U.Row(8, new Spinner(14), U.Muted(L.T("drivers.stage." + st), 12, false)));
+                    if (st is "download" or "extract" or "debloat")
+                        A(new Btn(L.T("common.cancel"), "close", BtnKind.Ghost, () => { if (_cts.TryGetValue(e.Id, out var c)) c.Cancel(); }));
                 }
                 else if (d.Installed) A(U.Chip(L.T("drivers.isInstalled"), "check", Theme.Text));
-                else if (d.Downloaded)
+                else
                 {
                     var rollback = Older(e.Version, _data.Current);
-                    A(new Btn(L.T(rollback ? "drivers.rollback" : "drivers.install"), "play", BtnKind.Primary, () => Install(d, rollback)) { Busy = _busy == e.Id });
-                    A(new Btn(null, "trash", BtnKind.Ghost, () => { Drivers.DeleteDownload(e.Id); Load(); }) { ToolTip = L.T("common.cancel") });
+                    A(new Btn(L.T(rollback ? "drivers.cleanRollback" : "drivers.cleanInstall"), "play", BtnKind.Primary, () => CleanInstall(d, rollback)) { Busy = _busy == e.Id, IsEnabled = _busy == null });
+                    if (d.Downloaded) A(new Btn(null, "trash", BtnKind.Ghost, () => { Drivers.DeleteDownload(e.Id); Load(); }) { ToolTip = L.T("drivers.deleteDownload") });
                 }
-                else A(new Btn(L.T("drivers.download"), "download", BtnKind.Primary, () => Download(d)) { Busy = _busy == e.Id });
 
                 var head = U.Split(U.Row(14, U.IconTile("gpu", 44, 20), title), actions);
                 var specs = U.Kv(U.KvText(L.T("drivers.gpus"), e.SupportedGpus), U.KvText(L.T("drivers.windows"), e.SupportedWindows), U.KvText(L.T("drivers.signer"), e.Signer),
@@ -180,40 +186,33 @@ public sealed class GpuPage : PageBase
             Content = col;
         }
 
-        async void Download(DriverRow d)
+        /// <summary>
+        /// Clean install in one go: download, extract and strip the bloat in the background, then only NVIDIA's
+        /// progress window is shown while the driver installs.
+        /// </summary>
+        async void CleanInstall(DriverRow d, bool rollback)
         {
+            var body = Overlay.Bullets(new[] { L.T("drivers.cleanStep1"), L.T("drivers.cleanStep2"), L.T("drivers.cleanStep3"), L.T("drivers.installStep3") }, L.T("drivers.cleanBody"));
+            if (!await Overlay.Confirm(L.T(rollback ? "drivers.rollbackTitle" : "drivers.installTitle", ("v", d.Entry.Version)), body, L.T(rollback ? "drivers.cleanRollback" : "drivers.cleanInstall"))) return;
             var id = d.Entry.Id;
             var cts = new CancellationTokenSource();
-            _cts[id] = cts;
-            _busy = id;
-            _progress[id] = (0, d.Entry.SizeBytes ?? 0);
+            _cts[id] = cts; _busy = id; _stage[id] = "download"; _progress[id] = (0, d.Entry.SizeBytes ?? 0);
             Render();
             var last = DateTime.MinValue;
             var progress = new Progress<(long Got, long Total)>(p => { _progress[id] = p; if ((DateTime.Now - last).TotalMilliseconds > 400) { last = DateTime.Now; Render(); } });
+            var stage = new Progress<string>(s => { _stage[id] = s; Render(); });
             try
             {
-                await Drivers.Download(id, progress, cts.Token);
-                Overlay.Toast(ToastKind.Success, L.T("drivers.downloaded", ("v", d.Entry.Version)));
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception e) { Overlay.Error(e, L.T("drivers.downloadFailed")); }
-            finally { _progress.Remove(id); _cts.Remove(id); _busy = null; Load(); }
-        }
-
-        async void Install(DriverRow d, bool rollback)
-        {
-            var body = Overlay.Bullets(new[] { L.T("drivers.installStep1"), L.T("drivers.installStep2"), L.T("drivers.installStep3") }, L.T("drivers.installBody"));
-            if (!await Overlay.Confirm(L.T(rollback ? "drivers.rollbackTitle" : "drivers.installTitle", ("v", d.Entry.Version)), body, L.T(rollback ? "drivers.rollback" : "drivers.install"))) return;
-            _busy = d.Entry.Id; Render();
-            try
-            {
-                var r = await Drivers.Install(d.Entry.Id);
+                await Drivers.PrepareClean(id, stage, progress, cts.Token);
+                _stage[id] = "install"; Render();
+                var r = await Drivers.Install(id);
                 if (r.Ok) Overlay.Toast(ToastKind.Success, L.T("drivers.installed", ("v", d.Entry.Version)), L.T("toast.needsReboot"));
                 else Overlay.Toast(ToastKind.Warning, L.T("drivers.installUnconfirmed"), L.T("drivers.activeIs", ("v", r.Active ?? "?")));
                 await State.LoadSystem(true);
             }
-            catch (Exception e) { Overlay.Error(e); }
-            finally { _busy = null; Load(); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { Overlay.Error(e, L.T("drivers.cleanFailed")); }
+            finally { _stage.Remove(id); _progress.Remove(id); _cts.Remove(id); _busy = null; Load(); }
         }
     }
 }

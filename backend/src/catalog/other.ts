@@ -32,6 +32,10 @@ export const knownApps: Catalog['knownApps'] = [
 // NVIDIA publishes them; set "kind: 'custom'" only for packages you are licensed to distribute.
 const nvUrl = (v: string) => `https://us.download.nvidia.com/Windows/${v}/${v}-desktop-win10-win11-64bit-international-dch-whql.exe`;
 export const drivers: DriverEntry[] = [
+  { id: 'nv-gr-595.97', name: 'NVIDIA Game Ready Driver', version: '595.97', releaseDate: '2026-03-24', kind: 'official', tier: 'member',
+    supportedGpus: 'GeForce RTX 50/40/30/20, GTX 16 series (desktop)', supportedWindows: 'Windows 10 / 11 64-bit', url: nvUrl('595.97'), signer: 'NVIDIA Corporation',
+    description: L('Game Ready driver from March 2026. Newer versions are listed live from NVIDIA in the app.', 'Game-Ready-Treiber von März 2026. Neuere Versionen listet die App live von NVIDIA.'),
+    changelog: L('See NVIDIA release notes for 595.97.', 'Siehe NVIDIA-Versionshinweise zu 595.97.') },
   { id: 'nv-gr-566.36', name: 'NVIDIA Game Ready Driver', version: '566.36', releaseDate: '2024-12-05', kind: 'official', tier: 'member',
     supportedGpus: 'GeForce RTX 40/30/20, GTX 16 series (desktop)', supportedWindows: 'Windows 10 / 11 64-bit', url: nvUrl('566.36'), signer: 'NVIDIA Corporation',
     description: L('Widely used stable Game Ready driver from late 2024.', 'Weit verbreiteter, stabiler Game-Ready-Treiber von Ende 2024.'),

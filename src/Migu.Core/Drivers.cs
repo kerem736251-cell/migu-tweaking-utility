@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -31,7 +31,10 @@ public static class Drivers
     public static async Task<DriverList> List()
     {
         Api.RequireFeature(f => f.DriverLibrary);
-        _entries = (await Api.FetchDrivers()).OrderByDescending(e => e.ReleaseDate).ToList();
+        var catalog = await Api.FetchDrivers();
+        var online = await OnlineVersions(catalog.FirstOrDefault()?.Tier ?? Tier.Member);
+        _entries = catalog.Concat(online.Where(o => catalog.All(c => c.Version != o.Version)))
+            .OrderByDescending(e => Ver(e.Version)).ToList();
         var current = (await SystemInfo.Get()).Nvidia?.NvidiaDriver;
         return new DriverList(current, ReadHist(), _entries.Select(e => new DriverRow(e, current == e.Version, File.Exists(FileFor(e)) && File.Exists(Marker(e)))).ToList());
     }
@@ -52,7 +55,14 @@ public static class Drivers
         Log.Write(LogLevel.Info, "driver_download", $"Downloading driver {e.Name} {e.Version}", "log.driverDownloadStart", p);
         try
         {
-            using var res = await Http.GetAsync(e.Url, HttpCompletionOption.ResponseHeadersRead, ct);
+            var res = await Http.GetAsync(e.Url, HttpCompletionOption.ResponseHeadersRead, ct);
+            // Versions from NVIDIA's search can be Studio drivers, which use a different file name.
+            if (res.StatusCode == System.Net.HttpStatusCode.NotFound && e.Url == GameReadyUrl(e.Version))
+            {
+                res.Dispose();
+                res = await Http.GetAsync(StudioUrl(e.Version), HttpCompletionOption.ResponseHeadersRead, ct);
+            }
+            using var _res = res;
             if (!res.IsSuccessStatusCode) throw new MiguException("DOWNLOAD", $"Download failed ({(int)res.StatusCode}).");
             var total = res.Content.Headers.ContentLength ?? e.SizeBytes ?? 0;
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -91,12 +101,166 @@ public static class Drivers
         }
     }
 
+
+    // ------------------------------------------------------------------ online version list
+
+    static double Ver(string v) => double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+    static string GameReadyUrl(string v) => $"https://us.download.nvidia.com/Windows/{v}/{v}-desktop-win10-win11-64bit-international-dch-whql.exe";
+    static string StudioUrl(string v) => $"https://us.download.nvidia.com/Windows/{v}/{v}-desktop-win10-win11-64bit-international-nsd-dch-whql.exe";
+    static List<DriverEntry>? _online;
+    static DateTime _onlineAt;
+
+    /// <summary>
+    /// Recent WHQL desktop drivers straight from NVIDIA's driver search (GeForce RTX 50/40/30/20 and GTX 16 share one
+    /// package). Best effort: when NVIDIA cannot be reached, only the catalog entries are shown. Every download is still
+    /// checked for a valid NVIDIA Authenticode signature before anything runs.
+    /// </summary>
+    static async Task<List<DriverEntry>> OnlineVersions(Tier tier)
+    {
+        if (_online != null && DateTime.UtcNow - _onlineAt < TimeSpan.FromHours(6)) return _online;
+        var found = new Dictionary<string, string>();
+        foreach (var psid in new[] { 131, 129, 127, 120 })
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                var html = await Http.GetStringAsync($"https://www.nvidia.com/Download/processFind.aspx?psid={psid}&osid=57&lid=1&whql=1&lang=en-us&ctk=0&dtcid=1", cts.Token);
+                foreach (Match m in Regex.Matches(html, @">\s*(\d{3}\.\d{2})\s*</td>\s*<td[^>]*>\s*([A-Za-z]+\s+\d{1,2},\s+\d{4})"))
+                    found.TryAdd(m.Groups[1].Value, DateTime.TryParse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.ToString("yyyy-MM-dd") : "");
+                if (found.Count == 0)
+                    foreach (Match m in Regex.Matches(html, @">\s*(5\d\d\.\d{2}|6\d\d\.\d{2})\s*<")) found.TryAdd(m.Groups[1].Value, "");
+            }
+            catch (Exception ex) { Log.Write(LogLevel.Warning, "driver_list", "NVIDIA driver search not reachable", null, null, ex.Message); }
+            if (found.Count >= 10) break;
+        }
+        _online = found.OrderByDescending(kv => Ver(kv.Key)).Take(15).Select(kv => new DriverEntry
+        {
+            Id = "nv-" + kv.Key, Name = "NVIDIA Game Ready Driver", Version = kv.Key, ReleaseDate = kv.Value, Kind = "official", Tier = tier,
+            SupportedGpus = "GeForce RTX 50/40/30/20, GTX 16 (desktop)", SupportedWindows = "Windows 10 / 11 64-bit",
+            Description = new Localized { En = "Official NVIDIA driver, installed clean: telemetry, GeForce Experience / NVIDIA App and other extras are removed before the installer starts.", De = "Offizieller NVIDIA-Treiber, sauber installiert: Telemetrie, GeForce Experience / NVIDIA App und andere Extras werden entfernt, bevor der Installer startet." },
+            Changelog = new Localized { En = $"See NVIDIA's release notes for {kv.Key}.", De = $"Siehe NVIDIAs Versionshinweise zu {kv.Key}." },
+            Url = GameReadyUrl(kv.Key), Signer = "NVIDIA Corporation",
+        }).ToList();
+        _onlineAt = DateTime.UtcNow;
+        return _online;
+    }
+
+    // ------------------------------------------------------------------ clean install (NVCleanstall-style)
+
+    /// <summary>Components kept from the NVIDIA package. Everything else (GeForce Experience, NVIDIA App, telemetry, ShadowPlay, FrameView, USB-C driver, update core …) is dropped.</summary>
+    static readonly string[] Keep = { "Display.Driver", "Display.Optimus", "NVI2", "PhysX", "HDAudio", "EULA.txt", "ListDevices.txt", "setup.cfg", "setup.exe", "license.txt" };
+
+    static string CleanDir(DriverEntry e) => Path.Combine(Paths.Drivers, $"{Regex.Replace(e.Id, "[^a-zA-Z0-9_.-]", "_")}-{e.Version}-clean");
+    static string CleanMarker(DriverEntry e) => Path.Combine(CleanDir(e), ".migu-clean");
+    public static bool IsPrepared(string id) => _entries.FirstOrDefault(x => x.Id == id) is { } e && File.Exists(CleanMarker(e));
+
+    /// <summary>7-Zip: an installed 7z.exe, else the official 7zr.exe from 7-zip.org (downloaded once into the tools folder).</summary>
+    static async Task<(string Exe, bool Full)> SevenZip(CancellationToken ct)
+    {
+        foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+        {
+            var full = Path.Combine(pf, "7-Zip", "7z.exe");
+            if (File.Exists(full)) return (full, true);
+        }
+        var r = Path.Combine(Paths.Tools, "7zr.exe");
+        if (!File.Exists(r))
+        {
+            var bytes = await Http.GetByteArrayAsync("https://www.7-zip.org/a/7zr.exe", ct);
+            if (bytes.Length < 100_000 || bytes[0] != (byte)'M' || bytes[1] != (byte)'Z') throw new MiguException("TOOL", "7-Zip could not be downloaded.");
+            await File.WriteAllBytesAsync(r, bytes, ct);
+        }
+        return (r, false);
+    }
+
+    /// <summary>The NVIDIA package is a 7z self-extractor. 7zr.exe only reads plain .7z, so the archive is cut out of the .exe first.</summary>
+    static async Task<string> CarveArchive(string exe, string dest, CancellationToken ct)
+    {
+        byte[] sig = { (byte)'7', (byte)'z', 0xBC, 0xAF, 0x27, 0x1C };
+        await using var src = File.OpenRead(exe);
+        var buf = new byte[1 << 20];
+        long offset = -1, pos = 0;
+        while (offset < 0 && pos < Math.Min(src.Length, 64L << 20))
+        {
+            src.Position = pos;
+            var n = await src.ReadAsync(buf, ct);
+            if (n < sig.Length) break;
+            for (var i = 0; i <= n - sig.Length; i++)
+                if (buf.AsSpan(i, sig.Length).SequenceEqual(sig)) { offset = pos + i; break; }
+            pos += n - sig.Length;
+        }
+        if (offset < 0) throw new MiguException("EXTRACT", "The NVIDIA package has an unexpected format.");
+        src.Position = offset;
+        await using var dst = File.Create(dest);
+        await src.CopyToAsync(dst, ct);
+        return dest;
+    }
+
+    static async Task Run7z(string exe, string args, CancellationToken ct)
+    {
+        using var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        var err = p.StandardError.ReadToEndAsync(ct);
+        _ = p.StandardOutput.ReadToEndAsync(ct);
+        await p.WaitForExitAsync(ct);
+        if (p.ExitCode != 0) throw new MiguException("EXTRACT", $"Extracting the driver failed ({p.ExitCode}): {(await err).Trim()}");
+    }
+
+    /// <summary>Download (if needed), extract and strip the package in the background. Returns the path of the slim setup.exe.</summary>
+    public static async Task<string> PrepareClean(string id, IProgress<string>? stage, IProgress<(long Got, long Total)>? progress, CancellationToken ct)
+    {
+        var e = Find(id);
+        if (!File.Exists(FileFor(e)) || !File.Exists(Marker(e))) { stage?.Report("download"); await Download(id, progress, ct); }
+        var dir = CleanDir(e);
+        var setup = Path.Combine(dir, "setup.exe");
+        if (File.Exists(CleanMarker(e)) && File.Exists(setup)) return setup;
+        var p = new Dictionary<string, string> { ["version"] = e.Version };
+        try
+        {
+            stage?.Report("extract");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            var (sz, full) = await SevenZip(ct);
+            if (full) await Run7z(sz, $"x -y -o\"{dir}\" \"{FileFor(e)}\"", ct);
+            else
+            {
+                var archive = await CarveArchive(FileFor(e), Path.Combine(Paths.Work, $"nv-{e.Version}.7z"), ct);
+                try { await Run7z(sz, $"x -y -o\"{dir}\" \"{archive}\"", ct); } finally { try { File.Delete(archive); } catch { } }
+            }
+            if (!File.Exists(setup)) throw new MiguException("EXTRACT", "setup.exe is missing from the NVIDIA package.");
+
+            stage?.Report("debloat");
+            var removed = new List<string>();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+            {
+                var name = Path.GetFileName(entry);
+                if (Keep.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                if (Directory.Exists(entry)) Directory.Delete(entry, true); else File.Delete(entry);
+                removed.Add(name);
+            }
+            // The removed GeForce Experience / NVIDIA App folder holds the EULA and privacy files setup.cfg points to.
+            var cfg = Path.Combine(dir, "setup.cfg");
+            if (File.Exists(cfg))
+                File.WriteAllLines(cfg, File.ReadAllLines(cfg).Where(l => !Regex.IsMatch(l, @"\$\{\{(EulaHtmlFile|FunctionalConsentFile|PrivacyPolicyFile)\}\}")));
+
+            var (status, subject) = await Signature(setup);
+            if (status != "Valid" || !subject.Contains(e.Signer)) throw new MiguException("SIGNATURE", "The extracted NVIDIA setup is not validly signed.");
+            File.WriteAllText(CleanMarker(e), string.Join("\n", removed));
+            Log.Write(LogLevel.Success, "driver_clean", $"Prepared clean driver {e.Version}", "log.driverPrepared", p, "removed: " + string.Join(", ", removed));
+            return setup;
+        }
+        catch (Exception ex)
+        {
+            try { Directory.Delete(dir, true); } catch { }
+            Log.Write(LogLevel.Error, "driver_clean", $"Preparing clean driver {e.Version} failed", "log.driverPrepareFailed", p, ex is OperationCanceledException ? "cancelled" : ex.Message);
+            throw;
+        }
+    }
+
     /// <summary>Launches the verified NVIDIA installer (interactive; it requests admin itself) and waits for it.</summary>
     public static async Task<DriverInstallResult> Install(string id)
     {
         var e = Find(id);
-        var file = FileFor(e);
-        if (!File.Exists(file) || !File.Exists(Marker(e))) throw new MiguException("NOT_DOWNLOADED", "Download and verify the driver first.");
+        if (!File.Exists(CleanMarker(e))) throw new MiguException("NOT_DOWNLOADED", "Prepare the clean driver first.");
+        var file = Path.Combine(CleanDir(e), "setup.exe");
         // Re-check the signature right before running, in case the file changed on disk.
         var (status, subject) = await Signature(file);
         if (status != "Valid" || !subject.Contains(e.Signer)) throw new MiguException("SIGNATURE", "The installer signature is no longer valid.");
@@ -106,7 +270,8 @@ public static class Drivers
         int code;
         try
         {
-            using var proc = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })!;
+            // Clean install: the NVIDIA setup shows only its progress window (no EULA, no options, no finish page).
+            using var proc = Process.Start(new ProcessStartInfo(file, "-clean -passive -noeula -nofinish -noreboot") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(file)! })!;
             await proc.WaitForExitAsync();
             code = proc.ExitCode;
         }
@@ -130,5 +295,6 @@ public static class Drivers
         var e = _entries.FirstOrDefault(x => x.Id == id);
         if (e == null) return;
         try { File.Delete(FileFor(e)); File.Delete(Marker(e)); } catch { }
+        try { if (Directory.Exists(CleanDir(e))) Directory.Delete(CleanDir(e), true); } catch { }
     }
 }
