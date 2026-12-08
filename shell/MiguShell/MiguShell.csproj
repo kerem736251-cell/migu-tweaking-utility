@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>migu.ico</ApplicationIcon>
+    <AssemblyName>MiguShell</AssemblyName>
+    <RootNamespace>MiguShell</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Migu Shell</Product>
+    <Company>Migu TweakingLab</Company>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <!-- Plain Microsoft.NET.Sdk + the Windows Desktop framework, so the project also builds on Linux/CI
+       (UseWindowsForms needs the Windows-only desktop SDK). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+</Project>

@@ -6,3 +6,5 @@ release/
 *.env
 .dev.vars
 data/
+shell/**/bin/
+shell/**/obj/
